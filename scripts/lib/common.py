@@ -1,0 +1,118 @@
+"""Paths and small helpers shared by every build script.
+
+The build scripts are PEP 723 scripts run with `uv run scripts/<name>.py`. They
+import this module by putting `scripts/` on `sys.path` (see the two lines at the
+top of each script), which keeps them runnable without a package or an install.
+
+Directory layout, defined here once so no script hardcodes a path:
+
+- `data/raw/`     downloads (ATIH ClaML, WHO API dumps). Re-fetchable, gitignored.
+- `dist/work/`    normalized records and embeddable rows. Cheap to rebuild, gitignored.
+- `data/vectors/` the baked embeddings. Expensive (GPU), kept out of `dist/` so
+                  that wiping `dist/` never costs a re-bake. Gitignored.
+- `dist/index/`   what the search service loads. `dist/www/` the static site.
+
+Written by Claude Code (Opus 5.5).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import unicodedata
+from pathlib import Path
+from typing import Iterable, Iterator
+
+ROOT = Path(__file__).resolve().parents[2]
+RAW = ROOT / "data" / "raw"
+WORK = ROOT / "dist" / "work"
+VECTORS = ROOT / "data" / "vectors"
+DIST = ROOT / "dist"
+
+# The two classifications. The short ids are used in URLs (/cim10/F32), file names
+# and the API, so they are ASCII and lowercase on purpose.
+VERSIONS = ("cim10", "cim11")
+LANGS = ("fr", "en")
+
+
+def fold(text: str) -> str:
+    """Fold case and accents so that "sequelle" matches "Séquelle".
+
+    The same folding runs in the browser (`src/js/text.js`) and in the search
+    service, so a query and the indexed text are always compared in one form.
+
+    Parameters
+    ----------
+    text : str
+        Any text.
+
+    Returns
+    -------
+    str
+        Lowercase text without diacritics.
+    """
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def squash_spaces(text: str) -> str:
+    """Collapse every run of whitespace (CRLF from the ClaML included) to one space."""
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def write_jsonl(path: Path, records: Iterable[dict]) -> int:
+    """Write records as JSON lines, atomically.
+
+    The file is written next to its destination and renamed, so a crash or a
+    Ctrl-C never leaves a half-written file that the next step would read as
+    complete.
+
+    Parameters
+    ----------
+    path : Path
+        Destination file.
+    records : Iterable[dict]
+        Records to write, one per line.
+
+    Returns
+    -------
+    int
+        Number of records written.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    n = 0
+    with tmp.open("w", encoding="utf-8") as fh:
+        for record in records:
+            fh.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+            fh.write("\n")
+            n += 1
+    os.replace(tmp, path)
+    return n
+
+
+def read_jsonl(path: Path) -> Iterator[dict]:
+    """Yield the records of a JSON lines file, skipping blank lines."""
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                yield json.loads(line)
+
+
+def load_dotenv(path: Path = ROOT / ".env") -> None:
+    """Load `KEY=value` lines from the repo's root `.env` into `os.environ`.
+
+    Only used for the WHO API credentials (ICD_CLIENT_ID, ICD_CLIENT_SECRET),
+    which the author keeps in that gitignored file. A variable already set in
+    the environment wins, so a one-off `ICD_CLIENT_ID=... uv run ...` still works.
+    A missing file is not an error: the caller says which variable it lacks.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
