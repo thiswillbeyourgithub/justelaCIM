@@ -1,8 +1,9 @@
 # Downloads from the WHO and the ATIH: re-fetched by scripts/fetch_*.py.
-# Also holds data/raw/who_api.env (WHO API credentials, never committed).
 data/raw/
 # Build products: vectors are baked locally on the GPU, dist/ is rebuilt by build_index.py.
 data/vectors/
 dist/
 # Real deployment settings and secrets; docker/env.example is the committed template.
 docker/.env
+# WHO API credentials (ICD_CLIENT_ID, ICD_CLIENT_SECRET) read by scripts/fetch_icd10_en.py.
+/.env
