@@ -1,0 +1,151 @@
+# justelaCIM: design plan
+
+Status: **plan, awaiting validation**. Written with Claude Code (Opus 5.5) from a Q&A session with the author on 2026-12-12. Nothing below is implemented yet.
+
+## What it is
+
+justelaCIM is a site served at `cim.olicorne.org` for browsing the ICD-10 (CIM-10) and ICD-11 (CIM-11) classifications. You search in plain language ("ne dort plus et parle très vite") and get ranked codes, not keyword matches. It is a sister site of justelesRCP and psychiathèque (justelesdocs), so it reuses their look, conventions and **shared jina encoder**, the same way psychiathèque does.
+
+## Decisions taken (Q&A of 2026-12-12)
+
+| Topic | Decision |
+|---|---|
+| ICD-10 source | Both: ATIH CIM-10 FR à usage PMSI (French extended codes + PMSI restrictions) and WHO ICD-10 2019 EN |
+| ICD-10 notes (inclusions, exclusions) | From the WHO API, with the ATIH layer (extra codes, French labels, PMSI restrictions) merged on top |
+| ICD-11 source | WHO MMS linearization, FR + EN, with index terms (synonyms), definitions, inclusions, exclusions |
+| WHO API access at build time | Local `whoicd/icd-api` docker container (no account, no rate limit). Launched by a `.sh` the author runs (sudo docker) |
+| Scope | Every chapter |
+| Editions | Latest only (current ATIH year, latest MMS release), shown in the header. A yearly refresh script |
+| ICD-10 <-> ICD-11 | WHO mapping tables, plus semantic neighbours shown as "suggestion", never as an official mapping |
+| Ranking | Server side, like psychiathèque: the browser downloads no vector |
+| Encoder | The shared justelesRCP encoder over the `justeles-embed` docker network. No new model in RAM on the VPS |
+| Corpus embedding (bake) | Local, on the RTX 3090 Ti. `deploy.sh` ships the index |
+| What is embedded | Title + synonyms/inclusions/index terms, definitions, hierarchy context, exclusions (as redirections, see below) |
+| Lexical | Exact code jump (`F32`, `f32.1`, `6A70`, `6a70.0`) + accent-insensitive BM25 rescoring of the shortlist |
+| Results display | A 10 / 11 selector (state in the URL), the other version reachable through the mappings |
+| Browse | Collapsible tree, one static page per code (crawlable, shareable), semantic neighbours on each code page |
+| Code features | One-click copy, PMSI restriction pills, ICD-11 extension codes and postcoordination axes (read only), local favourites (stars) |
+| Landing page | Search box, favourites, example queries, recent history, chapter grid |
+| Search code reuse | A small CIM-specific service. Only `justelesRCP/src/onnx_embed.py` is imported (bake), nothing copied from psychiathèque |
+| Options | SEO + social card, readable by agents (llms.txt, Markdown twins, `/api/search.md`), PWA without offline, opt-in keyboard shortcuts, `?debug=1` (eruda), DEV/WIP popup |
+| Not wanted | "Copy logs" button, loading overlay |
+| README | `README.md` in English + `README.fr.md` kept in sync, screenshot via shot-scraper |
+| Name | Repo and site `justelaCIM` |
+
+Everything in the `diy-webapp-pref` "Always" list applies without discussion: Atkinson Hyperlegible Next, the purple tokens, day/night toggle, FR/EN UI with "vous", version + changelog + "What's new", red error banners, stale-tab reload, state in the URL, accent-insensitive search, guided tour (engine + steps + anchor test + Playwright walk), umami injected at runtime, hardened Caddy container, CSP `default-src 'self'`, `deploy.sh`, pre-push hook, AGPL v3.
+
+## The exclusions, concretely
+
+A code carries two kinds of notes:
+
+```python
+{"code": "F32", "title": "Épisode dépressif",
+ "inclusions": ["épisode isolé de réaction dépressive", "dépression psychogène"],
+ # "these phrasings ARE coded here": treated as synonyms of F32
+ "exclusions": [{"text": "trouble de l'adaptation", "target": "F43.2"},
+                {"text": "trouble dépressif récurrent", "target": "F33"}]}
+ # "these look alike but are NOT coded here, go to the target"
+```
+
+Each exclusion becomes its own row whose vector is the exclusion text, but whose **owner is the target code** (`F43.2`), with a `via: "F32"` tag. A query "trouble de l'adaptation" therefore raises F43.2, displayed with a note "à distinguer de : F32 Épisode dépressif". F32 itself gets nothing from that row. An exclusion without a resolvable target (free text such as "certains états infectieux") is displayed on the code page but not embedded.
+
+## Data pipeline (build time, local)
+
+```
+scripts/fetch_who.py        local icd-api container -> data/raw/who/{icd10,icd11}/<lang>/*.json
+scripts/fetch_atih.py       ATIH CIM-10 FR PMSI file -> data/raw/atih/<year>/
+scripts/fetch_mappings.py   WHO 10<->11 mapping tables -> data/raw/mappings/
+scripts/normalize.py        -> data/norm/{cim10,cim11}.jsonl   one record per code, FR+EN merged
+scripts/rows.py             -> data/rows/{cim10,cim11}.jsonl   one record per embeddable row
+scripts/embed.py            -> data/vectors/<bake>/            imports ../justelesRCP/src/onnx_embed.py
+scripts/build_index.py      -> dist/index/ (service) + dist/www/ (static site, one page per code)
+```
+
+All are PEP 723 scripts run with `uv run`. Each step is content-hash gated (as in justelesdocs), so re-running with nothing changed is cheap.
+
+### Normalized record (one per code)
+
+```python
+{"v": "cim10", "code": "F32.1", "kind": "category",        # chapter | block | category
+ "parent": "F32", "path": ["V", "F30-F39", "F32"],
+ "title": {"fr": "Épisode dépressif moyen", "en": "Moderate depressive episode"},
+ "definition": {"fr": None, "en": None},
+ "inclusions": {"fr": [...], "en": [...]},
+ "exclusions": [{"text": {"fr": ..., "en": ...}, "target": "F33"}],
+ "pmsi": {"dp": True, "dr": True, "da": True, "atih_only": False},   # cim10 only
+ "postcoord": None,                                                  # cim11: allowed axes
+ "map": [{"to": "6A70.1", "kind": "who"}]}
+```
+
+### Rows (what gets embedded)
+
+One row per (code, text, language). With a hierarchy prefix so that short titles are not ambiguous:
+
+```python
+{"row": 81234, "owner": "6A70", "via": None, "lang": "fr", "kind": "synonym",
+ "text": "Troubles mentaux > Troubles de l'humeur > Troubles dépressifs | dépression unipolaire, épisode unique"}
+```
+
+`kind` is one of `title`, `synonym` (inclusions + index terms), `definition`, `exclusion`. Ranking max-pools rows per owner code, so a query matching one precise synonym is enough to raise its code.
+
+Rough size, to be measured at the first bake: ICD-11 MMS about 17k categories + about 100k index terms, ICD-10 about 42k codes with ATIH, times two languages, so in the order of 300k rows. At 1024 dims binary that is `300_000 * 128 B = 38 MB` resident, plus int8 rows memory-mapped from disk for rescoring (`300_000 * 1024 B = 300 MB` on disk, only the shortlist is read). If 1024 is too heavy, the bake drops to 512 dims (MRL) and the eval decides.
+
+## Search service (VPS)
+
+A small Python service (`server/search.py`, stdlib HTTP + numpy), one container on the compose network and on the external `justeles-embed` network. Per query:
+
+1. Exact code? (`^[A-Z]\d\d(\.\d+)?$`, ICD-11 stem pattern, case-folded) -> that code first, then the semantic results.
+2. `POST {EMBED_URL}/api/sem/embed {"q": ..., "dim": <index dims>}`, the same wire format psychiathèque uses.
+3. Hamming pass over the binary rows of the selected version (`np.bitwise_count` on XOR), keep the best 2000 rows.
+4. Rescore those rows with the int8 vectors (float query dot int8 row), max-pool per owner, keep the best 50 codes.
+5. BM25 over those 50 codes' own texts (accent and case folded on both sides), `score = cosine + w * bm25 / scale`, `w` set by the eval.
+6. Return codes with the row that matched (so the UI can say "matched on synonym: dépression psychogène" or "à distinguer de F32").
+
+`/api/neighbours?code=...` is precomputed at build time instead (top 10 per code, same version and other version), written into each code page, so it costs nothing at runtime.
+
+The question is never logged and never sent to analytics. Rate limited per IP at the Caddy edge, body capped, bounded queue with 503 + `Retry-After`, as in psychiathèque.
+
+## Site
+
+Static, vanilla JS ES modules, no build step for the front. `build_index.py` writes:
+
+- `/` landing (search, favourites, examples, history, chapters of the selected version);
+- `/cim10/<code>` and `/cim11/<code>`: one static page per code (title FR/EN, path, children, inclusions, exclusions with links, definition, PMSI pills, postcoordination axes, WHO mapping, semantic neighbours, copy and star buttons) and its Markdown twin;
+- `/cim10/` and `/cim11/`: the collapsible tree (static HTML `<details>`, so it works without JS and is crawlable);
+- `sitemap.xml`, `robots.txt`, `llms.txt`, `og.png`.
+
+Favourites and history live in localStorage only. Selected version, query and open code are in the URL.
+
+## Evaluation
+
+`eval/queries.jsonl`: a few dozen hand-written lay queries with their expected code(s), FR and EN, for example:
+
+```python
+{"q": "ne dort plus, parle très vite, dépense tout", "v": "cim11", "expect": ["6A60"]}
+{"q": "trouble de l'adaptation", "v": "cim10", "expect": ["F43.2"]}   # exclusion redirection
+{"q": "f32.1", "v": "cim10", "expect": ["F32.1"]}                     # exact code
+```
+
+`scripts/eval.py` reports recall@1/5/10 and MRR. It is used to choose the dims, the hierarchy prefix, the BM25 weight and whether definitions help or add noise. Every ranking change has to report its numbers.
+
+## Deployment
+
+`docker/` as in justelesdocs: `web` (Caddy, read-only, non-root, CSP, rate limits) + `search` (Python, read-only, on `justeles-embed`). `deploy.sh` (zsh, VPS vars from env, ControlMaster, dirty-tree refusal, rsync, public hash check). The caddy_global / VPS reverse proxy needs a `cim.olicorne.org` entry, which the author adds.
+
+## Implementation order (one or more commits each)
+
+1. Scaffolding: LICENSE, README stubs, CLAUDE.md, ARCHITECTURE.md, `.githooks`, dependabot, `version.js` + changelog 0.1.0, theme, i18n, header/about.
+2. `run_icd_api.sh` (for the author to run) + `fetch_who.py`, `fetch_atih.py`, `fetch_mappings.py`.
+3. `normalize.py` + tests (the PMSI merge and the exclusion target parsing are the fragile parts).
+4. `rows.py` + `embed.py` + first bake + `eval.py` with a baseline.
+5. `server/search.py` + tests, then `dev_server.py`.
+6. Front: landing, results, code pages, tree, favourites, history, copy, mappings, neighbours.
+7. SEO, agents, PWA, shortcuts, debug, DEV popup, tour + its tests.
+8. Docker, Caddyfile, `deploy.sh`, analytics plumbing, README screenshot.
+
+## Open risks
+
+- **ICD-10 in French at the WHO**: the WHO ICD-10 French edition is older (2008) than the English 2019. The ATIH labels win for French titles; WHO French notes may be missing for some codes, in which case the English note is shown with a language tag. To check once the container runs.
+- **`whoicd/icd-api` languages and ICD-10 support**: which releases and languages the container ships has to be checked against its current documentation before writing `fetch_who.py`.
+- **Licences**: ICD-11 is CC BY-ND 3.0 IGO (attribution, no derivatives: we display it unchanged and say so in About). ICD-10 WHO and ATIH reuse terms to check and cite in About and README.
+- **The shared encoder's load**: every query goes to justelesRCP's encoder, shared with psychiathèque. The rate limits must stay tight for that reason.
