@@ -194,20 +194,28 @@ class Index:
         lookup = {code_key(c): position[k] for k, c in codes.items() if c}
         return cls(bits=bits, q8=q8, row_owner=row_owner, keys=keys, codes=lookup, bm25=BM25.build(docs=docs))
 
-    def save(self, *, out_dir: Path, rows: list[dict], codes: dict[str, str]) -> None:
-        """Write the arrays and the row/code tables that `load` reads back."""
+    def save(self, *, out_dir: Path, rows: list[dict], codes: dict[str, str], extra: dict | None = None) -> None:
+        """Write the arrays and the tables that `load` reads back.
+
+        `extra` holds whatever else the service needs to answer without another
+        lookup (titles, paths), stored next to "codes" and "rows" in index.json.
+        """
         out_dir.mkdir(parents=True, exist_ok=True)
         np.save(out_dir / "bits.npy", self.bits)
         np.save(out_dir / "q8.npy", self.q8)
-        (out_dir / "index.json").write_text(json.dumps({"codes": codes, "rows": rows}, ensure_ascii=False))
+        meta = {**(extra or {}), "codes": codes, "rows": rows}
+        (out_dir / "index.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")))
 
     @classmethod
-    def load(cls, *, out_dir: Path) -> tuple["Index", list[dict]]:
-        """Read an index saved by `save`. q8 is memory-mapped: only the shortlist is read."""
+    def load(cls, *, out_dir: Path) -> tuple["Index", dict]:
+        """Read an index saved by `save`, with index.json's content.
+
+        q8 is memory-mapped: only the shortlisted rows are ever read from disk.
+        """
         meta = json.loads((out_dir / "index.json").read_text())
         idx = cls.from_parts(bits=np.load(out_dir / "bits.npy"), q8=np.load(out_dir / "q8.npy", mmap_mode="r"),
                              rows=meta["rows"], codes=meta["codes"])
-        return idx, meta["rows"]
+        return idx, meta
 
     @property
     def dim(self) -> int:

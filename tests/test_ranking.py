@@ -86,10 +86,10 @@ def test_shortlist_smaller_than_corpus() -> None:
 
 def test_save_load_roundtrip(tmp_path) -> None:
     idx = make_index()
-    idx.save(out_dir=tmp_path, rows=ROWS, codes=CODES)
-    back, rows = Index.load(out_dir=tmp_path)
+    idx.save(out_dir=tmp_path, rows=ROWS, codes=CODES, extra={"titles": {"F32": "x"}})
+    back, meta = Index.load(out_dir=tmp_path)
     q = unit(0, 0, 0, 0, 1)
-    assert rows == ROWS
+    assert meta["rows"] == ROWS and meta["titles"] == {"F32": "x"}
     assert [h.owner for h in search(index=back, qvec=q, query="panique")] == \
            [h.owner for h in search(index=idx, qvec=q, query="panique")]
 
