@@ -42,6 +42,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import quote_plus
 from xml.sax.saxutils import escape as xml_escape
 
 import click
@@ -191,9 +192,10 @@ def write_home(site: Site, layout: Layout) -> None:
     s = site.strings
     examples = []
     for (fr_q, v), (en_q, _) in zip(s.examples["fr"], s.examples["en"]):
-        # The link runs the French query: the indexes hold both languages, and the
-        # English twin is only what an English reader sees.
-        examples.append(f'<li><a href="/?q={esc(fr_q.replace(" ", "+"))}&amp;v={v}" data-example>'
+        # Without JavaScript the link runs the French query (the indexes hold both
+        # languages); search.js runs data-q-en instead for an English reader, so a
+        # click searches the words on screen.
+        examples.append(f'<li><a href="/?q={quote_plus(fr_q)}&amp;v={v}" data-example data-q-en="{esc(en_q)}">'
                         f'{bi(fr_q, en_q)}</a> <span class="muted">{s.t(v)}</span></li>')
     main = template(WEB / "_home.html", s)
     main = (main.replace("{{EXAMPLES}}", '<ul class="plain">' + "".join(examples) + "</ul>")

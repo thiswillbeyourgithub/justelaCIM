@@ -1,0 +1,34 @@
+// node --test tests/js/*.test.mjs: the URL-state helpers of web/js/search.js.
+// Written by Claude Code (Opus 5.5).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { codeUrl, DEFAULT_V, readState, retryAfter, stateUrl } from "../../web/js/search.js";
+
+test("readState: trims q, unknown or missing v falls back to the default", () => {
+  assert.deepEqual(readState("?q=+d%C3%A9prim%C3%A9+&v=cim10"), { q: "déprimé", v: "cim10" });
+  assert.deepEqual(readState("?v=cim9"), { q: "", v: DEFAULT_V });
+  assert.deepEqual(readState(""), { q: "", v: DEFAULT_V });
+});
+
+test("stateUrl: only non-default values are written, and it round-trips", () => {
+  assert.equal(stateUrl({ q: "", v: DEFAULT_V }), "/");
+  assert.equal(stateUrl({ q: "", v: "cim10" }), "/?v=cim10");
+  assert.equal(stateUrl({ q: "trouble anxieux", v: DEFAULT_V }), "/?q=trouble+anxieux");
+  for (const s of [{ q: "F32.1", v: "cim10" }, { q: "a&b=c?", v: "cim11" }]) {
+    assert.deepEqual(readState(stateUrl(s).slice(1)), s);
+  }
+});
+
+test("retryAfter: seconds clamped to 1..30, 3 when unreadable", () => {
+  assert.equal(retryAfter("5"), 5);
+  assert.equal(retryAfter("0"), 1);
+  assert.equal(retryAfter("120"), 30);
+  for (const h of [null, "", "Wed, 21 Oct 2026 07:28:00 GMT"]) assert.equal(retryAfter(h), 3);
+});
+
+test("codeUrl: slugs are encoded but keep their slashes", () => {
+  assert.equal(codeUrl("cim10", "F32.1"), "/cim10/F32.1");
+  assert.equal(codeUrl("cim11", "1A00/2"), "/cim11/1A00/2");
+  assert.equal(codeUrl("cim11", "a b"), "/cim11/a%20b");
+});

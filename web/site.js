@@ -13,10 +13,11 @@ import { initAnalytics } from "./js/app-init.js";
 import { initDevBanner } from "./js/dev-banner.js";
 import { onLang, swapAttrs } from "./js/i18n.js";
 import { initPageActions } from "./js/page-actions.js";
+import { initSearch } from "./js/search.js";
 import { initUpdateCheck } from "./js/update-check.js";
 import { initWhatsNew } from "./js/whats-new.js";
 
-const inits = [initAnalytics, initDevBanner, initPageActions, initWhatsNew, initUpdateCheck];
+const inits = [initAnalytics, initDevBanner, initPageActions, initWhatsNew, initUpdateCheck, initSearch];
 
 for (const init of inits) {
   try {
