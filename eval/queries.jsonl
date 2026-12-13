@@ -78,3 +78,15 @@
 {"q": "varicelle", "v": "cim11", "expect": ["1E90"]}
 {"q": "parkinson", "v": "cim11", "expect": ["8A00.0"]}
 {"q": "AVC ischémique", "v": "cim11", "expect": ["8B11"]}
+{"q": "dépression", "v": "cim11", "expect": ["6A70", "6A71", "MB24.5"]}
+{"q": "depression", "v": "cim11", "expect": ["6A70", "6A71", "MB24.5"]}
+{"q": "deprime", "v": "cim11", "expect": ["MB24.5", "6A70", "6A71"]}
+{"q": "schizophrenie", "v": "cim11", "expect": ["6A20"]}
+{"q": "anxiete generalisee", "v": "cim11", "expect": ["6B00"]}
+{"q": "insuffisance cardiaque", "v": "cim11", "expect": ["BD10", "BD1Z", "BD11", "BD12", "BD13"]}
+{"q": "asthme", "v": "cim11", "expect": ["CA23"]}
+{"q": "diabete type 2", "v": "cim11", "expect": ["5A11"]}
+{"q": "dépression", "v": "cim10", "expect": ["F32", "F33"]}
+{"q": "deprime", "v": "cim10", "expect": ["F32", "F33", "R45.2"]}
+{"q": "schizophrenie", "v": "cim10", "expect": ["F20"]}
+{"q": "insuffisance cardiaque", "v": "cim10", "expect": ["I50"]}
