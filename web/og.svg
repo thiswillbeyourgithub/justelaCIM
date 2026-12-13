@@ -1,0 +1,18 @@
+<!-- Social card (og:image, 1200x630) of justelaCIM, rendered to web/og.png by
+scripts/make_icons.sh. Same purple and magnifier as web/icons/icon.svg; the
+text uses Atkinson Hyperlegible (the site font family) when fontconfig has it,
+else any sans-serif. Bilingual, since the card is shared in both languages. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<rect width="1200" height="630" fill="#8a5cf0"/>
+<g transform="translate(50 150) scale(0.62)" fill="none" stroke="#fff" stroke-linecap="round">
+<circle cx="226" cy="226" r="104" stroke-width="30"/>
+<path d="M302 302l84 84" stroke-width="44"/>
+<path d="M172 186h108M198 226h82M224 266h56" stroke-width="22"/>
+</g>
+<g fill="#fff" font-family="Atkinson Hyperlegible Next, Atkinson Hyperlegible, sans-serif">
+<text x="360" y="270" font-size="104" font-weight="700">justelaCIM</text>
+<text x="364" y="350" font-size="36">Recherche intuitive dans la CIM-10 et la CIM-11</text>
+<text x="364" y="405" font-size="36" fill-opacity=".8">Intuitive search in ICD-10 and ICD-11</text>
+<text x="364" y="500" font-size="32" fill-opacity=".8">cim.olicorne.org</text>
+</g>
+</svg>

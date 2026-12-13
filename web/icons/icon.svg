@@ -1,0 +1,15 @@
+<!-- justelaCIM app icon (SVG favicon, PWA manifest, iOS home screen).
+Full-bleed purple square (the day accent token of style.css) with a white
+magnifying glass whose lens holds a three-level indented list: searching a
+classification tree. The drawing stays inside the central 60 %, so the same
+file works as a "maskable" icon (Android may crop to a circle, safe zone =
+central 80 % circle) without cutting anything.
+The PNG files next to it are rendered from this file by scripts/make_icons.sh. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#8a5cf0"/>
+<g fill="none" stroke="#fff" stroke-linecap="round">
+<circle cx="226" cy="226" r="104" stroke-width="30"/>
+<path d="M302 302l84 84" stroke-width="44"/>
+<path d="M172 186h108M198 226h82M224 266h56" stroke-width="22"/>
+</g>
+</svg>

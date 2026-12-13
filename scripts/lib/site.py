@@ -461,6 +461,9 @@ def head(url_path: str, title: str, description: str, *, md_path: str | None = N
         f'<meta property="og:description" content="{esc(description)}">',
         f'<meta property="og:url" content="{esc(url)}">',
         f'<meta property="og:image" content="{SITE}/og.png">',
+        # Size given so link previews can lay the card out before fetching it (web/og.svg).
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
         '<meta name="twitter:card" content="summary_large_image">',
     ]
     if md_path:
