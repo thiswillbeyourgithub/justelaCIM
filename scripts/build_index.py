@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["click", "loguru", "numpy"]
+# dependencies = ["click", "loguru", "numpy", "snowballstemmer"]
 # ///
 """Build what the search service loads, and the semantic neighbours of every code.
 

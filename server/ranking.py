@@ -2,8 +2,8 @@
 
 Shared by the search service (`server/search.py`, on the VPS) and the offline
 evaluation (`scripts/eval.py`), so what the eval measures is exactly what the
-site serves. Depends on numpy and the standard library only, because the
-service container installs nothing else.
+site serves. Depends on numpy and snowballstemmer (pure Python, no compiled
+part) only, so the service container stays small.
 
 One `Index` holds one classification (cim10 or cim11). A query goes through:
 
@@ -12,9 +12,23 @@ One `Index` holds one classification (cim10 or cim11). A query goes through:
 3. int8 rescoring of those rows (a real cosine, to about 1/127);
 4. max-pool per owner code: a code scores as well as its best row, so one
    precise synonym among twenty is enough to raise it;
-5. BM25 over each candidate code's own texts, accent and case folded, added as
-   `cosine + bm25_weight * bm25 / best_bm25`, so 0 means pure semantics and the
-   weight reads as "how much a perfect lexical match is worth in cosine".
+5. lexical candidates: BM25 over the WHOLE classification (not only the semantic
+   candidates) adds its `lexical` best codes, their cosine computed on all their
+   rows. Without this a one-word query fails on surface look-alikes: the encoder
+   puts "varicelle" nearer to "Varices" (cosine 0.51) than to the title
+   "Varicelle" itself (0.41), so 1E90 never reached the semantic shortlist and
+   BM25, which only rescored that shortlist, could not bring it back;
+6. score = `cosine + bm25_weight * bm25 / best_bm25 - demote * supplementary`:
+   0 for bm25_weight means pure semantics and the weight reads as "how much a
+   perfect lexical match is worth in cosine"; `supplementary` is 1 for the ICD-11
+   chapters that are never a diagnosis on their own (X extension codes,
+   V functioning, 26 traditional medicine). Chapter X alone is 18% of the ICD-11
+   rows (50 805 of 279 010), short titles of everyday words ("Diminution de la
+   pression"), and without the demotion it filled the top of "dépression".
+
+Tokens are folded (case, accents) and stemmed in French AND English (each word
+gives both Snowball stems), so "dépression", "depression" and "dépressif" meet on
+"depress", and "deprime" (typed without accents) meets "déprimé" on "deprim".
 
 Example, with a 1024-dim index of 51 204 CIM-10 rows::
 
@@ -28,6 +42,7 @@ Written by Claude Code (Opus 5.5).
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -36,6 +51,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+import snowballstemmer
 
 from text import fold
 
@@ -48,14 +64,48 @@ TOP_K = 50
 # titles, synonyms, definitions), so lengths vary a lot and b matters.
 BM25_K1 = 1.2
 BM25_B = 0.75
-# Default lexical weight, until eval.py picks one (see DESIGN.md "Evaluation").
-BM25_WEIGHT = 0.1
+# Lexical weight, picked with eval.py together with LEXICAL and DEMOTE (numbers in
+# DESIGN.md "Evaluation"): 0.2 is the best cim11 MRR and R@10 of 0, 0.1, 0.2, 0.3.
+BM25_WEIGHT = 0.2
+# Codes added from the whole-classification BM25 (step 5). A handful is enough: they
+# only have to contain the code whose title IS the query word.
+LEXICAL = 50
+# Score taken off the codes of a supplementary chapter (step 6), and those chapters
+# per classification, by chapter code. Per classification because "V" is ICD-10's
+# mental disorders chapter and ICD-11's functioning section.
+DEMOTE = 0.1
+SUPPLEMENTARY = {"cim11": frozenset({"X", "V", "26"})}
 TOKEN_RE = re.compile(r"\w+")
+_STEMMERS = (snowballstemmer.stemmer("french"), snowballstemmer.stemmer("english"))
+
+
+@functools.lru_cache(maxsize=None)
+def stems(word: str) -> tuple[str, ...]:
+    """The folded French and English stems of one lowercase word, deduplicated.
+
+    Stemmed before folding: the French stemmer reads accents ("déprimé" -> "déprim",
+    while the folded "deprime" would give "deprime"), and only then are they folded
+    away. Cached because a classification has a few hundred thousand words but only
+    some tens of thousands distinct ones.
+
+    "dépressive" -> ("depress",); "varicella" -> ("varicel", "varicella").
+    """
+    return tuple(dict.fromkeys(fold(st.stemWord(word)) for st in _STEMMERS))
 
 
 def tokens(text: str) -> list[str]:
-    """Folded word tokens: "Épisode dépressif (F32.1)" -> ["episode", "depressif", "f32", "1"]."""
-    return TOKEN_RE.findall(fold(text))
+    """Folded, stemmed word tokens: "Épisode dépressif (F32.1)" -> ["episod", "depress", "f32", "1"]."""
+    return [t for w in TOKEN_RE.findall(text.lower()) for t in stems(w)]
+
+
+def supplementary_keys(*, v: str, records: dict[str, dict]) -> set[str]:
+    """Owner keys of `v` that sit in a supplementary chapter (see SUPPLEMENTARY).
+
+    `records` is key -> record with "code" and "path" (root first), as in index.json.
+    """
+    chapters = SUPPLEMENTARY.get(v, frozenset())
+    return {k for k, r in records.items()
+            if r["path"] and records.get(r["path"][0], {}).get("code") in chapters}
 
 
 def code_key(text: str) -> str:
@@ -99,33 +149,57 @@ def quantize(vectors: np.ndarray, *, dim: int) -> tuple[np.ndarray, np.ndarray]:
 class BM25:
     """Okapi BM25 where one document is one owner code (all its row texts together).
 
-    Document frequencies are over the whole classification, built once at load,
-    while scoring only ever looks at the few dozen candidate codes of a query.
+    Stored as postings in CSR form: the documents holding term t are
+    `owners[ptr[t]:ptr[t + 1]]`, with their term counts in `tf`. Scoring a query
+    then touches only the postings of its few terms, so the whole classification
+    is scored at once (step 5) in about a millisecond. For 3 documents:
+
+        terms == {"troubl": 0, "panique": 1, ...}
+        ptr == [0, 3, 4, ...]; owners[0:3] == [0, 1, 2]  # "troubl" is in all three
     """
 
-    tf: list[Counter]
-    length: np.ndarray
-    idf: dict[str, float]
-    avg: float
+    terms: dict[str, int]
+    ptr: np.ndarray
+    owners: np.ndarray
+    tf: np.ndarray
+    idf: np.ndarray
+    norm: np.ndarray  # per document, BM25_K1 * (1 - b + b * length / avg)
 
     @classmethod
     def build(cls, *, docs: list[list[str]]) -> "BM25":
         """Index `docs`, each a list of texts for one owner."""
-        tf = [Counter(t for text in texts for t in tokens(text)) for texts in docs]
-        length = np.array([sum(c.values()) for c in tf], dtype=np.float32)
-        df = Counter(t for c in tf for t in c)
-        n = len(tf)
-        # The "+1" Lucene variant: never negative, even for a token in most codes.
-        idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
-        return cls(tf=tf, length=length, idf=idf, avg=float(length.mean()) if n else 1.0)
+        terms: dict[str, int] = {}
+        term_ids, doc_ids, counts = [], [], []
+        length = np.zeros(len(docs), dtype=np.float32)
+        for d, texts in enumerate(docs):
+            c = Counter(t for text in texts for t in tokens(text))
+            length[d] = sum(c.values())
+            for t, f in c.items():
+                term_ids.append(terms.setdefault(t, len(terms)))
+                doc_ids.append(d)
+                counts.append(f)
+        term_ids = np.array(term_ids, dtype=np.int32)
+        order = np.argsort(term_ids, kind="stable")
+        df = np.bincount(term_ids, minlength=len(terms))
+        n = len(docs)
+        avg = float(length.mean()) if n else 1.0
+        return cls(terms=terms, ptr=np.concatenate([[0], np.cumsum(df)]).astype(np.int64),
+                   owners=np.array(doc_ids, dtype=np.int32)[order],
+                   tf=np.array(counts, dtype=np.float32)[order],
+                   # The "+1" Lucene variant: never negative, even for a token in most codes.
+                   idf=np.log1p((n - df + 0.5) / (df + 0.5)).astype(np.float32),
+                   norm=BM25_K1 * (1 - BM25_B + BM25_B * length / max(avg, 1e-9)))
 
-    def score(self, *, query: str, owners: np.ndarray) -> np.ndarray:
-        """BM25 of `query` against each of `owners` (indices into the documents)."""
-        terms = [t for t in dict.fromkeys(tokens(query)) if t in self.idf]
-        out = np.zeros(len(owners), dtype=np.float32)
-        for i, o in enumerate(owners):
-            tf, norm = self.tf[o], BM25_K1 * (1 - BM25_B + BM25_B * self.length[o] / self.avg)
-            out[i] = sum(self.idf[t] * tf[t] * (BM25_K1 + 1) / (tf[t] + norm) for t in terms if t in tf)
+    def scores(self, *, query: str) -> np.ndarray:
+        """(n_docs,) float32 BM25 of `query` against every document."""
+        out = np.zeros(len(self.norm), dtype=np.float32)
+        for t in dict.fromkeys(tokens(query)):
+            i = self.terms.get(t)
+            if i is None:
+                continue
+            sl = slice(self.ptr[i], self.ptr[i + 1])
+            o, f = self.owners[sl], self.tf[sl]
+            out[o] += self.idf[i] * f * (BM25_K1 + 1) / (f + self.norm[o])
         return out
 
 
@@ -155,6 +229,11 @@ class Index:
         Owner keys: the code for cim10, the WHO linearization id for cim11.
     codes : dict[str, int]
         `code_key(code)` -> index into `keys`, for the exact-code jump.
+    supplementary : np.ndarray
+        (n_owners,) float32, 1.0 for a code of a supplementary chapter (step 6).
+    by_owner, owner_ptr : np.ndarray
+        The rows grouped by owner: owner o has rows `by_owner[owner_ptr[o]:owner_ptr[o + 1]]`.
+        Step 5 needs every row of a code that the Hamming pass did not keep.
     """
 
     bits: np.ndarray
@@ -162,10 +241,14 @@ class Index:
     row_owner: np.ndarray
     keys: list[str]
     codes: dict[str, int]
+    supplementary: np.ndarray = field(repr=False)
+    by_owner: np.ndarray = field(repr=False)
+    owner_ptr: np.ndarray = field(repr=False)
     bm25: BM25 = field(repr=False)
 
     @classmethod
-    def build(cls, *, vectors: np.ndarray, rows: list[dict], codes: dict[str, str], dim: int) -> "Index":
+    def build(cls, *, vectors: np.ndarray, rows: list[dict], codes: dict[str, str], dim: int,
+              supplementary: set[str] = frozenset()) -> "Index":
         """Assemble an index in memory (eval.py) from what build_index.py also saves.
 
         Parameters
@@ -178,12 +261,15 @@ class Index:
             Owner key -> its code ("" for a codeless ICD-11 entity). Its order fixes `keys`.
         dim : int
             Index width.
+        supplementary : set[str]
+            Owner keys to demote, see `supplementary_keys`.
         """
         bits, q8 = quantize(vectors, dim=dim)
-        return cls.from_parts(bits=bits, q8=q8, rows=rows, codes=codes)
+        return cls.from_parts(bits=bits, q8=q8, rows=rows, codes=codes, supplementary=supplementary)
 
     @classmethod
-    def from_parts(cls, *, bits: np.ndarray, q8: np.ndarray, rows: list[dict], codes: dict[str, str]) -> "Index":
+    def from_parts(cls, *, bits: np.ndarray, q8: np.ndarray, rows: list[dict], codes: dict[str, str],
+                   supplementary: set[str] = frozenset()) -> "Index":
         """Assemble an index from already quantised arrays (the service's load path)."""
         keys = list(codes)
         position = {k: i for i, k in enumerate(keys)}
@@ -192,7 +278,11 @@ class Index:
         for r in rows:
             docs[position[r["owner"]]].append(r["text"])
         lookup = {code_key(c): position[k] for k, c in codes.items() if c}
-        return cls(bits=bits, q8=q8, row_owner=row_owner, keys=keys, codes=lookup, bm25=BM25.build(docs=docs))
+        supp = np.array([k in supplementary for k in keys], dtype=np.float32)
+        by_owner = np.argsort(row_owner, kind="stable").astype(np.int32)
+        owner_ptr = np.concatenate([[0], np.cumsum(np.bincount(row_owner, minlength=len(keys)))]).astype(np.int64)
+        return cls(bits=bits, q8=q8, row_owner=row_owner, keys=keys, codes=lookup, supplementary=supp,
+                   by_owner=by_owner, owner_ptr=owner_ptr, bm25=BM25.build(docs=docs))
 
     def save(self, *, out_dir: Path, rows: list[dict], codes: dict[str, str], extra: dict | None = None) -> None:
         """Write the arrays and the tables that `load` reads back.
@@ -214,7 +304,8 @@ class Index:
         """
         meta = json.loads((out_dir / "index.json").read_text())
         idx = cls.from_parts(bits=np.load(out_dir / "bits.npy"), q8=np.load(out_dir / "q8.npy", mmap_mode="r"),
-                             rows=meta["rows"], codes=meta["codes"])
+                             rows=meta["rows"], codes=meta["codes"],
+                             supplementary=supplementary_keys(v=meta.get("v", ""), records=meta.get("records", {})))
         return idx, meta
 
     @property
@@ -235,7 +326,7 @@ def exact_code(*, index: Index, query: str) -> int | None:
 
 
 def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, shortlist: int = SHORTLIST,
-           bm25_weight: float = BM25_WEIGHT) -> list[Hit]:
+           bm25_weight: float = BM25_WEIGHT, lexical: int = LEXICAL, demote: float = DEMOTE) -> list[Hit]:
     """Rank codes for one query. See the module docstring for the steps.
 
     Parameters
@@ -246,7 +337,7 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
         (index.dim,) float32 query embedding, L2-normalised at that width.
     query : str
         The raw query text, for the exact-code jump and BM25.
-    top_k, shortlist, bm25_weight
+    top_k, shortlist, bm25_weight, lexical, demote
         See the module constants.
 
     Returns
@@ -255,13 +346,14 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
         Best first. An exact code, if any, comes first whatever its score.
     """
     n = len(index.row_owner)
+    qvec = qvec.astype(np.float32)
     qbits = np.packbits(qvec > 0)
     # Hamming distance = popcount(row XOR query); fewer differing signs = closer.
     dist = np.bitwise_count(np.bitwise_xor(index.bits, qbits)).sum(axis=1, dtype=np.int32)
     keep = min(shortlist, n)
     short = np.argpartition(dist, keep - 1)[:keep] if keep < n else np.arange(n)
     short.sort()  # ascending row order reads the memory-mapped q8 front to back
-    cos = (np.asarray(index.q8[short], dtype=np.float32) @ qvec.astype(np.float32)) / 127.0
+    cos = (np.asarray(index.q8[short], dtype=np.float32) @ qvec) / 127.0
 
     # Max-pool per owner: visit rows best first and keep the first row seen per owner.
     order = np.argsort(-cos)
@@ -271,13 +363,31 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
     best = first[:top_k]
     cand_owner, cand_cos, cand_row = owners[best], cos[order[best]], short[order[best]]
 
-    lex = index.bm25.score(query=query, owners=cand_owner)
+    # Step 5: the best lexical codes the semantic pass missed, rescored on all their rows.
+    lex_all = index.bm25.scores(query=query) if bm25_weight > 0 or lexical > 0 else np.zeros(len(index.keys))
+    if lexical > 0 and lex_all.max(initial=0.0) > 0:
+        k = min(lexical, len(lex_all))
+        top_lex = np.argpartition(-lex_all, k - 1)[:k]
+        extra = np.setdiff1d(top_lex[lex_all[top_lex] > 0], cand_owner)
+        if len(extra):
+            rows = np.concatenate([index.by_owner[index.owner_ptr[o]:index.owner_ptr[o + 1]] for o in extra])
+            rows.sort()
+            rcos = (np.asarray(index.q8[rows], dtype=np.float32) @ qvec) / 127.0
+            ro = index.row_owner[rows]
+            order = np.argsort(-rcos)
+            _, first = np.unique(ro[order], return_index=True)
+            cand_owner = np.concatenate([cand_owner, ro[order[first]]])
+            cand_cos = np.concatenate([cand_cos, rcos[order[first]]])
+            cand_row = np.concatenate([cand_row, rows[order[first]]])
+
+    lex = lex_all[cand_owner]
     top = float(lex.max()) if len(lex) else 0.0
     lex_norm = lex / top if top > 0 else lex
-    scores = cand_cos + bm25_weight * lex_norm
+    scores = cand_cos + bm25_weight * lex_norm - demote * index.supplementary[cand_owner]
     hits = [Hit(owner=index.keys[o], score=float(s), cosine=float(c), bm25=float(b), row=int(r))
             for o, s, c, b, r in zip(cand_owner, scores, cand_cos, lex_norm, cand_row)]
     hits.sort(key=lambda h: -h.score)
+    hits = hits[:top_k]
 
     exact = exact_code(index=index, query=query)
     if exact is not None:

@@ -1,13 +1,14 @@
 #!/usr/bin/env python
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy"]
+# dependencies = ["numpy", "snowballstemmer"]
 # ///
 """The search service: one query in, ranked CIM-10 or CIM-11 codes out.
 
-Standard library HTTP plus numpy, nothing else, so its container stays small and
-read-only. It loads `dist/index/<v>/` (written by `scripts/build_index.py`) at
-start and never writes anything.
+Standard library HTTP plus numpy and snowballstemmer (pure Python, for the BM25
+stems), nothing else, so its container stays small and read-only. It loads
+`dist/index/<v>/` (written by `scripts/build_index.py`) at start and never writes
+anything.
 
 Routes (all GET):
 

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["click", "loguru", "numpy", "onnxruntime", "tokenizers"]
+# dependencies = ["click", "loguru", "numpy", "onnxruntime", "tokenizers", "snowballstemmer"]
 # ///
 """Measure the search on hand-written queries: recall@1/5/10 and MRR.
 
@@ -16,9 +16,9 @@ the way the VPS embeds them: the shared encoder, int8 weights, on the CPU,
 width (MRL), so a sweep over widths and BM25 weights costs one forward pass per
 query.
 
-Output, one line per (classification, width, BM25 weight)::
+Output, one line per (classification, width, BM25 weight, demotion, lexical candidates)::
 
-    cim10  dim 1024  bm25 0.10   R@1 0.62  R@5 0.85  R@10 0.90  MRR 0.72  (n=40)
+    cim10  dim 1024  bm25 0.10  demote 0.10  lexical  50   R@1 0.62  R@5 0.85  R@10 0.90  MRR 0.72  (n=40)
 
 A hit counts at rank r when the first expected code, or one of its descendants,
 appears at position r of the ranked codes: expecting "6A70" accepts "6A70.1",
@@ -30,6 +30,7 @@ Usage::
 
     uv run scripts/eval.py
     uv run scripts/eval.py --dims 1024,512,256 --bm25 0,0.05,0.1,0.2 --misses
+    uv run scripts/eval.py --dims 1024 --demote 0,0.05,0.1 --lexical 0,50
 
 Written by Claude Code (Opus 5.5).
 """
@@ -47,7 +48,7 @@ from loguru import logger
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from embed import ONNX_EMBED, load_sibling  # noqa: E402
 from lib.common import ROOT, VECTORS, VERSIONS, WORK, key_of, read_jsonl  # noqa: E402
-from ranking import Index, search  # noqa: E402  (on sys.path through lib.common)
+from ranking import DEMOTE, LEXICAL, Index, search, supplementary_keys  # noqa: E402  (on sys.path through lib.common)
 
 QUERIES = ROOT / "eval" / "queries.jsonl"
 
@@ -76,11 +77,15 @@ def cut(vec: np.ndarray, dim: int) -> np.ndarray:
 @click.option("--dims", default="1024,512,256", show_default=True, help="Index widths to compare.")
 @click.option("--bm25", "bm25_weights", default="0,0.05,0.1,0.2,0.3", show_default=True,
               help="BM25 weights to compare.")
+@click.option("--demote", "demotes", default=str(DEMOTE), show_default=True,
+              help="Supplementary-chapter demotions to compare (ranking.py step 6).")
+@click.option("--lexical", "lexicals", default=str(LEXICAL), show_default=True,
+              help="Numbers of whole-classification BM25 candidates to compare (ranking.py step 5).")
 @click.option("--misses", is_flag=True, help="List the queries missed in the top 10 for the first configuration.")
 @click.option("--onnx-embed", "onnx_embed_path", type=click.Path(path_type=Path), default=ONNX_EMBED,
               show_default=True)
 @click.option("--threads", default=-1, show_default=True)
-def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_path: Path, threads: int) -> None:
+def main(*, name: str, dims: str, bm25_weights: str, demotes: str, lexicals: str, misses: bool, onnx_embed_path: Path, threads: int) -> None:
     """Print recall and MRR per classification, width and BM25 weight."""
     queries = list(read_jsonl(QUERIES))
     onnx_embed = load_sibling(onnx_embed_path)
@@ -89,6 +94,8 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
     qvecs = [encoder.encode_query(q["q"], dim=0) for q in queries]
     dim_list = [int(d) for d in dims.split(",")]
     weight_list = [float(w) for w in bm25_weights.split(",")]
+    demote_list = [float(d) for d in demotes.split(",")]
+    lexical_list = [int(n) for n in lexicals.split(",")]
 
     for v in VERSIONS:
         todo = [(q, vec) for q, vec in zip(queries, qvecs) if q["v"] == v]
@@ -102,6 +109,7 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
         titles = {key_of(r): r["title"]["fr"] or r["title"]["en"] for r in records}
         # Each key's ancestors, to accept descendants of an expected code (see the docstring).
         ancestors = {key_of(r): set(r["path"]) for r in records}
+        supplementary = supplementary_keys(v=v, records={key_of(r): r for r in records})
         rows = list(read_jsonl(WORK / f"rows_{v}.jsonl"))
         vectors = np.load(vec_path, mmap_mode="r")
         if len(vectors) != len(rows):
@@ -113,11 +121,12 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
 
         first = True
         for dim in dim_list:
-            index = Index.build(vectors=vectors, rows=rows, codes=codes, dim=dim)
-            for w in weight_list:
+            index = Index.build(vectors=vectors, rows=rows, codes=codes, dim=dim, supplementary=supplementary)
+            for w, dem, lx in ((w, d, x) for w in weight_list for d in demote_list for x in lexical_list):
                 ranks, missed = [], []
                 for q, vec in todo:
-                    hits = search(index=index, qvec=cut(vec, dim), query=q["q"], bm25_weight=w)
+                    hits = search(index=index, qvec=cut(vec, dim), query=q["q"], bm25_weight=w, demote=dem,
+                                  lexical=lx)
                     want = {by_code.get(c) for c in q["expect"]}
                     accepted = {o for o in (h.owner for h in hits) if o in want or ancestors[o] & want}
                     r = rank_of(owners=[h.owner for h in hits], expect=accepted)
@@ -125,7 +134,7 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
                     if r is None or r > 10:
                         missed.append((q, hits[:3]))
                 m = metrics(ranks)
-                print(f"{v}  dim {dim:4d}  bm25 {w:.2f}   " + "  ".join(f"{k} {x:.2f}" for k, x in m.items())
+                print(f"{v}  dim {dim:4d}  bm25 {w:.2f}  demote {dem:.2f}  lexical {lx:3d}   " + "  ".join(f"{k} {x:.2f}" for k, x in m.items())
                       + f"  (n={len(ranks)})")
                 if misses and first:
                     for q, top in missed:

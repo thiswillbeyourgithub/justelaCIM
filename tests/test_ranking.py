@@ -8,7 +8,7 @@ Written by Claude Code (Opus 5.5).
 
 import numpy as np
 
-from ranking import BM25, Index, code_key, quantize, search, tokens
+from ranking import BM25, Index, code_key, quantize, search, supplementary_keys, tokens
 
 DIM = 16
 
@@ -42,7 +42,11 @@ def make_index() -> Index:
 
 
 def test_tokens_and_code_key_fold() -> None:
-    assert tokens("Épisode dépressif (F32.1)") == ["episode", "depressif", "f32", "1"]
+    # Each word gives its French and English stems, deduplicated ("episod" twice is kept once).
+    assert tokens("Épisode dépressif (F32.1)") == ["episod", "depress", "depressif", "f32", "1"]
+    # Typed without accents, or in English, a word still meets its accented French form.
+    assert set(tokens("deprime")) & set(tokens("déprimé"))
+    assert set(tokens("depression")) & set(tokens("dépressif"))
     assert code_key(" f32.1") == code_key("F321") == "F321"
 
 
@@ -96,5 +100,29 @@ def test_save_load_roundtrip(tmp_path) -> None:
 
 def test_bm25_rare_terms_weigh_more() -> None:
     bm = BM25.build(docs=[["trouble panique"], ["trouble adaptation"], ["trouble humeur"]])
-    s = bm.score(query="trouble panique", owners=np.array([0, 1]))
-    assert s[0] > s[1] > 0
+    s = bm.scores(query="trouble panique")
+    assert s[0] > s[1] == s[2] > 0
+    assert not bm.scores(query="absent").any()
+
+
+def test_lexical_candidates_reach_codes_the_semantic_pass_missed() -> None:
+    # The query vector points at F41.0 only, and the Hamming shortlist keeps 1 row:
+    # without step 5, F43.2 cannot appear; with it, its title words bring it in.
+    q = unit(0, 0, 0, 0, 1)
+    off = search(index=make_index(), qvec=q, query="adaptation", shortlist=1, lexical=0)
+    on = search(index=make_index(), qvec=q, query="adaptation", shortlist=1, lexical=5)
+    assert "F43.2" not in [h.owner for h in off]
+    got = {h.owner: h for h in on}
+    assert got["F43.2"].bm25 == 1.0 and got["F43.2"].row == 2  # cosine from its best row
+
+
+def test_supplementary_chapters_are_demoted() -> None:
+    records = {"X": {"code": "X", "path": []}, "XE1": {"code": "XE1", "path": ["X"]},
+               "06": {"code": "06", "path": []}, "6A70": {"code": "6A70", "path": ["06"]}}
+    assert supplementary_keys(v="cim11", records=records) == {"XE1"}
+    assert supplementary_keys(v="cim10", records={"V": {"code": "V", "path": []},
+                                                  "F32": {"code": "F32", "path": ["V"]}}) == set()
+    idx = Index.build(vectors=VECTORS, rows=ROWS, codes=CODES, dim=DIM, supplementary={"F32"})
+    q = unit(1, 0.15, 0, 0)  # nearest F32, then F32.1
+    assert search(index=idx, qvec=q, query="", demote=0.0)[0].owner == "F32"
+    assert search(index=idx, qvec=q, query="", demote=0.5)[0].owner == "F32.1"

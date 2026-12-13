@@ -21,7 +21,7 @@ justelaCIM is a site served at `cim.olicorne.org` for browsing the ICD-10 (CIM-1
 | Encoder | The shared justelesRCP encoder over the `justeles-embed` docker network. No new model in RAM on the VPS |
 | Corpus embedding (bake) | Local, on the RTX 3090 Ti. `deploy.sh` ships the index |
 | What is embedded | Title + synonyms/inclusions/index terms, definitions, hierarchy context, exclusions (as redirections, see below) |
-| Lexical | Exact code jump (`F32`, `f32.1`, `6A70`, `6a70.0`) + accent-insensitive BM25 rescoring of the shortlist |
+| Lexical | Exact code jump (`F32`, `f32.1`, `6A70`, `6a70.0`) + accent-insensitive, FR+EN stemmed BM25 over the whole classification, blended into the semantic score |
 | Results display | A 10 / 11 selector (state in the URL), the other version reachable through the mappings |
 | Browse | Collapsible tree, one static page per code (crawlable, shareable), semantic neighbours on each code page |
 | Code features | One-click copy, PMSI restriction pills, ICD-11 extension codes and postcoordination axes (read only), local favourites (stars) |
@@ -97,14 +97,15 @@ Rough size, to be measured at the first bake: ICD-11 MMS about 17k categories + 
 
 ## Search service (VPS)
 
-A small Python service (`server/search.py`, stdlib HTTP + numpy), one container on the compose network and on the external `justeles-embed` network. Per query:
+A small Python service (`server/search.py`, stdlib HTTP + numpy + snowballstemmer), one container on the compose network and on the external `justeles-embed` network. Per query:
 
 1. Exact code? (`^[A-Z]\d\d(\.\d+)?$`, ICD-11 stem pattern, case-folded) -> that code first, then the semantic results.
 2. `POST {EMBED_URL}/api/sem/embed {"q": ..., "dim": <index dims>}`, the same wire format psychiathèque uses.
 3. Hamming pass over the binary rows of the selected version (`np.bitwise_count` on XOR), keep the best 2000 rows.
 4. Rescore those rows with the int8 vectors (float query dot int8 row), max-pool per owner, keep the best 50 codes.
-5. BM25 over those 50 codes' own texts (accent and case folded on both sides), `score = cosine + w * bm25 / scale`, `w` set by the eval.
-6. Return codes with the row that matched (so the UI can say "matched on synonym: dépression psychogène" or "à distinguer de F32").
+5. BM25 over the whole classification (accent and case folded, French and English Snowball stems, so `deprime` meets `déprimé` and `dépression` meets `dépressif`); its best 50 codes join the candidates with the cosine of their best row. Without this a one-word query failed on look-alikes: the encoder puts `varicelle` nearer to "Varices" (cosine 0.51) than to the title "Varicelle" (0.41).
+6. `score = cosine + w * bm25 / best_bm25 - 0.1 * supplementary`, where `supplementary` is 1 for the ICD-11 chapters that never stand alone (X extension codes, V functioning, 26 traditional medicine). Chapter X alone is 18% of the ICD-11 rows and filled the top of `dépression` with "Diminution de la pression".
+7. Return codes with the row that matched (so the UI can say "matched on synonym: dépression psychogène" or "à distinguer de F32").
 
 `/api/neighbours?code=...` is precomputed at build time instead (top 10 per code, same version and other version), written into each code page, so it costs nothing at runtime.
 
@@ -132,6 +133,16 @@ Favourites and history live in localStorage only. Selected version, query and op
 ```
 
 `scripts/eval.py` reports recall@1/5/10 and MRR. It is used to choose the dims, the hierarchy prefix, the BM25 weight and whether definitions help or add noise. Every ranking change has to report its numbers.
+
+Numbers at dim 1024 when steps 5 and 6 were added (2026-12-13, 92 queries):
+
+| Configuration | cim10 R@1 / R@5 / R@10 / MRR | cim11 R@1 / R@5 / R@10 / MRR |
+|---|---|---|
+| Semantic only (w 0) | 0.57 / 0.70 / 0.80 / 0.64 | 0.56 / 0.69 / 0.71 / 0.62 |
+| Before: shortlist BM25, w 0.1 | 0.50 / 0.70 / 0.80 / 0.61 | 0.58 / 0.71 / 0.73 / 0.65 |
+| Now: w 0.2, demote 0.1, lexical 50 | 0.55 / 0.75 / 0.80 / 0.62 | 0.60 / 0.73 / 0.81 / 0.67 |
+
+What is still missed is mostly paraphrased clinical descriptions ("entend des voix" lands on voice disorders, "lave ses mains cent fois par jour" on hand conditions): the encoder matches words, not the clinical picture, and no lexical step can fix that.
 
 ## Deployment
 
