@@ -11,9 +11,9 @@ justelaCIM is a site served at `cim.olicorne.org` for browsing the ICD-10 (CIM-1
 | Topic | Decision |
 |---|---|
 | ICD-10 source | Both: ATIH CIM-10 FR à usage PMSI (French extended codes + PMSI restrictions) and WHO ICD-10 2019 EN |
-| ICD-10 notes (inclusions, exclusions) | From the WHO API, with the ATIH layer (extra codes, French labels, PMSI restrictions) merged on top |
+| ICD-10 notes (inclusions, exclusions) | French from the ATIH ClaML file (labels, notes, French extensions, 4th/5th character tables), English merged from the WHO ICD-10 2019 API by code |
 | ICD-11 source | WHO MMS linearization, FR + EN, with index terms (synonyms), definitions, inclusions, exclusions |
-| WHO API access at build time | Local `whoicd/icd-api` docker container (no account, no rate limit). Launched by a `.sh` the author runs (sudo docker) |
+| WHO API access at build time | The online WHO API (`id.who.int`, free account, `ICD_CLIENT_ID` / `ICD_CLIENT_SECRET` in the gitignored root `.env`). It serves ICD-10 2019 EN and ICD-11 MMS FR + EN. The local `whoicd/icd-api` container (ICD-11 only) stays an option through `fetch_who.py --local` |
 | Scope | Every chapter |
 | Editions | Latest only (current ATIH year, latest MMS release), shown in the header. A yearly refresh script |
 | ICD-10 <-> ICD-11 | WHO mapping tables, plus semantic neighbours shown as "suggestion", never as an official mapping |
@@ -52,29 +52,34 @@ Each exclusion becomes its own row whose vector is the exclusion text, but whose
 ## Data pipeline (build time, local)
 
 ```
-scripts/fetch_who.py        local icd-api container -> data/raw/who/{icd10,icd11}/<lang>/*.json
-scripts/fetch_atih.py       ATIH CIM-10 FR PMSI file -> data/raw/atih/<year>/
-scripts/fetch_mappings.py   WHO 10<->11 mapping tables -> data/raw/mappings/
-scripts/normalize.py        -> data/norm/{cim10,cim11}.jsonl   one record per code, FR+EN merged
-scripts/rows.py             -> data/rows/{cim10,cim11}.jsonl   one record per embeddable row
+scripts/fetch_cim10_fr.py   ATIH ClaML zip -> data/raw/atih/cim10fr_claml.xml
+scripts/fetch_who.py        WHO API walk (icd10 en, icd11 fr/en) -> data/raw/who/<tree>_<release>_<lang>.jsonl
+scripts/fetch_mappings.py   WHO mapping.zip -> data/raw/who/mapping/*.txt
+scripts/normalize_cim10.py  -> dist/work/cim10.jsonl   one record per code, FR+EN merged
+scripts/normalize_cim11.py  -> dist/work/cim11.jsonl   one record per entity, FR+EN merged
+scripts/rows.py             -> dist/work/rows_{cim10,cim11}.jsonl   one record per embeddable row
 scripts/embed.py            -> data/vectors/<bake>/            imports ../justelesRCP/src/onnx_embed.py
 scripts/build_index.py      -> dist/index/ (service) + dist/www/ (static site, one page per code)
 ```
 
-All are PEP 723 scripts run with `uv run`. Each step is content-hash gated (as in justelesdocs), so re-running with nothing changed is cheap.
+All are PEP 723 scripts run with `uv run`. Each step is content-hash gated (as in justelesdocs), so re-running with nothing changed is cheap. `data/raw/` and `data/vectors/` are gitignored downloads and bakes; `dist/` holds everything derived.
+
+The ATIH ClaML defines many codes through modifier tables rather than explicit classes (E10 + ".1 avec acidocétose" gives E10.1, M00.0 + 5th character "1 Épaule..." gives M00.01). The normalizer expands the 4th-character tables into real records (titled "Diabète sucré de type 1 : avec acidocétose") so that every code the WHO lists exists; 5th-character tables stay as a table on the code page.
 
 ### Normalized record (one per code)
 
 ```python
 {"v": "cim10", "code": "F32.1", "kind": "category",        # chapter | block | category
- "parent": "F32", "path": ["V", "F30-F39", "F32"],
+ "parent": "F32", "path": ["V", "F30-F39", "F32"], "children": [],
  "title": {"fr": "Épisode dépressif moyen", "en": "Moderate depressive episode"},
  "definition": {"fr": None, "en": None},
- "inclusions": {"fr": [...], "en": [...]},
- "exclusions": [{"text": {"fr": ..., "en": ...}, "target": "F33"}],
- "pmsi": {"dp": True, "dr": True, "da": True, "atih_only": False},   # cim10 only
- "postcoord": None,                                                  # cim11: allowed axes
- "map": [{"to": "6A70.1", "kind": "who"}]}
+ "inclusions": {"fr": [{"text": ..., "refs": []}], "en": [...]},
+ "exclusions": {"fr": [{"text": "trouble de l'adaptation (F43.2)", "refs": ["F43.2"]}], "en": [...]},
+ "notes": {"fr": [{"kind": "note", "text": ..., "refs": []}], "en": [...]},
+ "modifiers": [],               # 5th-character tables kept as tables
+ "from_modifier": False, "frenchspecific": False, "in_who": True,
+ "pmsi": None,                  # cim10 only, filled once the ATIH restrictions file is available
+ "map": [{"to": "6A70.1", "kind": "who"}]}   # cim11 records also carry postcoordination axes
 ```
 
 ### Rows (what gets embedded)
@@ -135,8 +140,8 @@ Favourites and history live in localStorage only. Selected version, query and op
 ## Implementation order (one or more commits each)
 
 1. Scaffolding: LICENSE, README stubs, CLAUDE.md, ARCHITECTURE.md, `.githooks`, dependabot, `version.js` + changelog 0.1.0, theme, i18n, header/about.
-2. `run_icd_api.sh` (for the author to run) + `fetch_who.py`, `fetch_atih.py`, `fetch_mappings.py`.
-3. `normalize.py` + tests (the PMSI merge and the exclusion target parsing are the fragile parts).
+2. `fetch_cim10_fr.py`, `fetch_who.py`, `fetch_mappings.py` (`run_icd_api.sh` for the optional local container).
+3. `normalize_cim10.py`, `normalize_cim11.py` + tests (the modifier expansion and the exclusion target parsing are the fragile parts).
 4. `rows.py` + `embed.py` + first bake + `eval.py` with a baseline.
 5. `server/search.py` + tests, then `dev_server.py`.
 6. Front: landing, results, code pages, tree, favourites, history, copy, mappings, neighbours.
@@ -145,7 +150,6 @@ Favourites and history live in localStorage only. Selected version, query and op
 
 ## Open risks
 
-- **ICD-10 in French at the WHO**: the WHO ICD-10 French edition is older (2008) than the English 2019. The ATIH labels win for French titles; WHO French notes may be missing for some codes, in which case the English note is shown with a language tag. To check once the container runs.
-- **`whoicd/icd-api` languages and ICD-10 support**: which releases and languages the container ships has to be checked against its current documentation before writing `fetch_who.py`.
+- **ICD-10 in French**: settled, French comes entirely from the ATIH ClaML (2025 edition). 78 codes exist only at the WHO (U13-U49 reserved codes, B18.00/.09/.10/.19): they are kept with English text only.
 - **Licences**: ICD-11 is CC BY-ND 3.0 IGO (attribution, no derivatives: we display it unchanged and say so in About). ICD-10 WHO and ATIH reuse terms to check and cite in About and README.
 - **The shared encoder's load**: every query goes to justelesRCP's encoder, shared with psychiathèque. The rate limits must stay tight for that reason.
