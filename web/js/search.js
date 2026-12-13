@@ -39,9 +39,16 @@ export function readState(search) {
   return { q: (params.get("q") || "").trim(), v: VERSIONS.includes(v) ? v : DEFAULT_V };
 }
 
-/** The landing URL for a state, writing only non-default values. */
-export function stateUrl({ q, v }) {
-  const params = new URLSearchParams();
+/**
+ * The landing URL for a state, writing only non-default values. `keep` is a query
+ * string whose other parameters survive (search owns only q and v): live typing
+ * rewrites the URL, and must not drop ?debug=1 or ?tour=1 before their own scripts
+ * read them. stateUrl({q: "asthme", v: "cim10"}, "?debug=1&q=x") == "/?debug=1&q=asthme&v=cim10"
+ */
+export function stateUrl({ q, v }, keep = "") {
+  const params = new URLSearchParams(keep);
+  params.delete("q");
+  params.delete("v");
   if (q) params.set("q", q);
   if (v && v !== DEFAULT_V) params.set("v", v);
   const s = params.toString();
@@ -207,7 +214,7 @@ export function initSearch() {
   function go(state, { push = false, remember = false } = {}) {
     input.value = state.q;
     setV(state.v);
-    const url = stateUrl(state);
+    const url = stateUrl(state, location.search);
     if (url !== location.pathname + location.search) {
       if (push) window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);

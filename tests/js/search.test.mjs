@@ -20,6 +20,12 @@ test("stateUrl: only non-default values are written, and it round-trips", () => 
   }
 });
 
+test("stateUrl: parameters search does not own survive (?tour=1 was lost on load)", () => {
+  assert.equal(stateUrl({ q: "asthme", v: "cim10" }, "?debug=1&q=x&v=cim11"), "/?debug=1&q=asthme&v=cim10");
+  assert.equal(stateUrl({ q: "", v: DEFAULT_V }, "?tour=1"), "/?tour=1");
+  assert.equal(stateUrl({ q: "", v: DEFAULT_V }, "?v=cim10"), "/");
+});
+
 test("retryAfter: seconds clamped to 1..30, 3 when unreadable", () => {
   assert.equal(retryAfter("5"), 5);
   assert.equal(retryAfter("0"), 1);
