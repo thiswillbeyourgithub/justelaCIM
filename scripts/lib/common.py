@@ -95,6 +95,14 @@ def write_jsonl(path: Path, records: Iterable[dict]) -> int:
     return n
 
 
+def write_json(path: Path, obj: object) -> None:
+    """Write one compact JSON document, atomically (same rename trick as `write_jsonl`)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def read_jsonl(path: Path) -> Iterator[dict]:
     """Yield the records of a JSON lines file, skipping blank lines."""
     with path.open(encoding="utf-8") as fh:
