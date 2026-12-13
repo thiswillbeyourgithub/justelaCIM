@@ -150,6 +150,6 @@ Favourites and history live in localStorage only. Selected version, query and op
 
 ## Open risks
 
-- **ICD-10 in French**: settled, French comes entirely from the ATIH ClaML (2025 edition). 78 codes exist only at the WHO (U13-U49 reserved codes, B18.00/.09/.10/.19): they are kept with English text only.
+- **ICD-10 in French**: settled, French comes entirely from the ATIH ClaML (2025 edition). 78 codes exist only at the WHO (U13-U49 reserved codes, B18.00/.09/.10/.19): they are left out, since the site follows the French PMSI edition, and logged by `normalize_cim10.py` and `normalize_maps.py` (their WHO correspondences are dropped with them).
 - **Licences**: ICD-11 is CC BY-ND 3.0 IGO (attribution, no derivatives: we display it unchanged and say so in About). ICD-10 WHO and ATIH reuse terms to check and cite in About and README.
 - **The shared encoder's load**: every query goes to justelesRCP's encoder, shared with psychiathèque. The rate limits must stay tight for that reason.

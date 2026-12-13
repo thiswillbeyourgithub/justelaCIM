@@ -36,6 +36,8 @@ def test_primary_first_then_multiple_without_duplicates():
 def test_unmapped_rows_are_skipped():
     maps = build_maps(one=[row10("U99", "")], multiple=[], back=[
         {"Linearization (release) URI": f"{MMS}/42", "icd10Code": ""},
+        # The 11To10 table spells "maps to nothing" as a literal (36 rows in 2026-01).
+        {"Linearization (release) URI": f"{MMS}/2144774073", "icd10Code": "No Mapping"},
     ])
     assert maps == {"cim10": {}, "cim11": {}}
 

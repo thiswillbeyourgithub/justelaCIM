@@ -50,6 +50,9 @@ from lib.common import WORK, read_jsonl, write_json  # noqa: E402
 from normalize_cim11 import entity_id  # noqa: E402
 
 OUT = WORK / "maps.json"
+# How the 11To10 table spells "this ICD-11 entity has no ICD-10 counterpart"
+# (36 rows in 2026-01) instead of leaving the cell empty.
+NO_MAPPING = "No Mapping"
 
 
 def read_table(path: Path) -> list[dict[str, str]]:
@@ -102,7 +105,7 @@ def build_maps(*, one: list[dict], multiple: list[dict], back: list[dict]) -> di
     cim11: dict[str, list[dict]] = {}
     for row in back:
         eid, code = linearization(row), row["icd10Code"].strip()
-        if eid and code:
+        if eid and code and code != NO_MAPPING:
             cim11[eid] = [{"to": code, "primary": True}]
     return {"cim10": cim10, "cim11": cim11}
 
