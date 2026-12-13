@@ -94,7 +94,20 @@
     "key_star": "Ajouter ou retirer des favoris",
     "key_lang": "Changer de langue",
     "key_theme": "Changer de thème",
-    "key_help": "Afficher cette aide"
+    "key_help": "Afficher cette aide",
+    "tour_next": "Suivant",
+    "tour_back": "Retour",
+    "tour_done": "Terminer",
+    "tour_skip": "Passer",
+    "tour_step": "{n} / {total}",
+    "tour_welcome": "Bienvenue sur justelaCIM : trouvez un code de la CIM-10 ou de la CIM-11 en le décrivant avec vos mots. Une minute pour faire le tour ?",
+    "tour_search": "Tapez comme vous parlez : un symptôme, un diagnostic, une abréviation ou un code. Les accents et les fautes de frappe sont tolérés, les résultats arrivent pendant la frappe.",
+    "tour_results": "Les résultats sont classés par sens, pas seulement par mots. La ligne grise dit pourquoi chacun est sorti : un synonyme, une définition, ou une exclusion qui renvoie vers ce code.",
+    "tour_star": "L'étoile garde un code en favori sur cette page. Les favoris et l'historique restent dans votre navigateur, rien n'est envoyé.",
+    "tour_version": "Basculez entre la CIM-11 et la CIM-10 : cliquez sur CIM-10 pour relancer la même recherche dans l'autre classification.",
+    "tour_tools": "Ici : la langue, le thème clair ou sombre, et la page À propos qui dit exactement ce qui est envoyé et où.",
+    "tour_chapters": "Vous pouvez aussi parcourir la classification chapitre par chapitre. Chaque code a sa page : définition, inclusions, exclusions, correspondance 10 et 11, codes voisins.",
+    "tour_footer": "En bas de page : les raccourcis clavier (désactivés par défaut), les nouveautés, et cette visite à revoir quand vous voulez."
   },
   "en": {
     "by": "by",
@@ -190,7 +203,20 @@
     "key_star": "Star or unstar the page",
     "key_lang": "Switch language",
     "key_theme": "Switch theme",
-    "key_help": "Show this help"
+    "key_help": "Show this help",
+    "tour_next": "Next",
+    "tour_back": "Back",
+    "tour_done": "Done",
+    "tour_skip": "Skip",
+    "tour_step": "{n} / {total}",
+    "tour_welcome": "Welcome to justelaCIM: find an ICD-10 or ICD-11 code by describing it in your own words. One minute for a quick tour?",
+    "tour_search": "Type the way you would say it: a symptom, a diagnosis, an abbreviation or a code. Accents and typos are forgiven, and results arrive as you type.",
+    "tour_results": "Results are ranked by meaning, not just by words. The grey line says why each one came up: a synonym, a definition, or an exclusion that points to this code.",
+    "tour_star": "The star keeps a code as a favourite on this page. Favourites and history stay in your browser, nothing is sent.",
+    "tour_version": "Switch between ICD-11 and ICD-10: click ICD-10 to run the same search in the other classification.",
+    "tour_tools": "Up here: the language, the light or dark theme, and the About page, which says exactly what is sent where.",
+    "tour_chapters": "You can also browse the classification chapter by chapter. Every code has its own page: definition, inclusions, exclusions, the 10 and 11 correspondence, nearby codes.",
+    "tour_footer": "At the bottom: keyboard shortcuts (off by default), what's new, and this tour, to replay whenever you like."
   },
   "axes": {
     "_comment": "Labels of the ICD-11 postcoordination axes (the WHO API names them in camelCase). An axis missing here is shown by its humanised name and logged by build_site.py.",
