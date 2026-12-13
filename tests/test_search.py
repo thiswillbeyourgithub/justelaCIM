@@ -35,7 +35,9 @@ ROWS = [
     {"owner": "F43.2", "via": "F32", "lang": "fr", "kind": "exclusion", "text": "réaction dépressive brève"},
 ]
 CODES = {"F32": "F32", "F43.2": "F43.2"}
-RECORDS = {"F32": {"code": "F32", "slug": "F32", "kind": "category", "title": {"fr": "Épisodes dépressifs", "en": "Depressive episode"},
+RECORDS = {"V": {"code": "V", "slug": "V", "kind": "chapter", "title": {"fr": "Troubles mentaux", "en": "Mental disorders"},
+                 "path": []},
+           "F32": {"code": "F32", "slug": "F32", "kind": "category", "title": {"fr": "Épisodes dépressifs", "en": "Depressive episode"},
                    "path": ["V"]},
            "F43.2": {"code": "F43.2", "slug": "F43.2", "kind": "category", "title": {"fr": "Troubles de l'adaptation", "en": "Adjustment disorders"},
                      "path": ["V", "F43"]}}
@@ -72,6 +74,7 @@ def test_semantic_query_reports_the_matching_exclusion_row(index_dir: Path) -> N
     assert top["match"]["via_code"] == "F32"
     assert top["match"]["via_title"]["en"] == "Depressive episode"
     assert top["title"]["fr"] == "Troubles de l'adaptation"
+    assert top["chapter"] == {"code": "V", "title": {"fr": "Troubles mentaux", "en": "Mental disorders"}}
 
 
 def test_bare_code_skips_the_encoder(index_dir: Path) -> None:
