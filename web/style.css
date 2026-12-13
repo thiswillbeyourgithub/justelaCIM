@@ -1,0 +1,235 @@
+/* justelaCIM: one stylesheet, no framework, no third-party origin.
+ *
+ * Tokens: the house palette (purple #8a5cf0), light in :root, dark redefines ONLY
+ * the tokens, never a rule, under both triggers (the OS preference unless the reader
+ * forced light, or the reader's explicit dark choice; theme.js sets data-theme).
+ *
+ * Bilingual pages: every translated text is written twice in the HTML
+ * (<span lang="fr">..</span><span lang="en">..</span>, see scripts/lib/site.py), and
+ * the language the reader did not pick is hidden here, keyed on html[data-lang]
+ * (theme.js sets it before first paint). No style="" attribute anywhere: the CSP's
+ * style-src 'self' blocks inline styles, so JS toggles classes or uses CSSOM.
+ *
+ * Written by Claude Code (Opus 5.5).
+ */
+
+/* Atkinson Hyperlegible Next (Braille Institute, SIL OFL 1.1, licence beside the
+   files, see vendor/VERSIONS.md). One variable file per style covers weights 200-800;
+   the italic is only fetched by a page that uses it. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/vendor/atkinson-hyperlegible-next/AtkinsonHyperlegibleNext-wght.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/vendor/atkinson-hyperlegible-next/AtkinsonHyperlegibleNext-Italic-wght.woff2") format("woff2");
+  font-weight: 200 800; font-style: italic; font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --fg: #1a1c20; --muted: #5b616e; --card: #f7f8fa; --accent: #8a5cf0; --line: #e4e7ec;
+  /* --accent as an "R G B" triple for translucent variants (tour ring, focus glow). */
+  --accent-rgb: 138 92 240;
+  --danger: #b42318; --danger-bg: #fef3f2;
+  /* Dark values written once, remapped by the two triggers below (a @media query and
+     an attribute selector cannot share one block in plain CSS). */
+  --d-bg: #14161a; --d-fg: #e7e9ee; --d-muted: #9aa2b1; --d-card: #1c1f26; --d-accent: #b48bff; --d-line: #2a2e37;
+  --d-accent-rgb: 180 139 255;
+  --d-danger: #ffb4ab; --d-danger-bg: #3b1714;
+  --radius: 8px;
+  --maxw: 60rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: var(--d-bg); --fg: var(--d-fg); --muted: var(--d-muted); --card: var(--d-card);
+    --accent: var(--d-accent); --accent-rgb: var(--d-accent-rgb); --line: var(--d-line);
+    --danger: var(--d-danger); --danger-bg: var(--d-danger-bg);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--d-bg); --fg: var(--d-fg); --muted: var(--d-muted); --card: var(--d-card);
+  --accent: var(--d-accent); --accent-rgb: var(--d-accent-rgb); --line: var(--d-line);
+  --danger: var(--d-danger); --danger-bg: var(--d-danger-bg);
+}
+
+/* The language the reader did not pick. html itself carries lang too, so only
+   descendants are matched. */
+html[data-lang="fr"] [lang="en"], html[data-lang="en"] [lang="fr"] { display: none !important; }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+body {
+  margin: 0;
+  font: 16px/1.55 "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: .6rem 0 .4rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Clipped, not display:none: HTML-to-text converters (what an LLM agent's fetch
+   reads) and screen readers drop display:none content. Used by #agent-note. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.muted { color: var(--muted); }
+.small { font-size: .85rem; color: var(--muted); }
+.hint { font-size: .88rem; color: var(--muted); margin: 0 0 .5rem; }
+
+/* ------------------------------------------------------------------ header */
+.top {
+  display: flex; align-items: center; gap: .8rem 1rem; flex-wrap: wrap;
+  padding: .6rem 1rem; border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 10; background: var(--bg);
+}
+.brand { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.brand .name { font-size: 1.2rem; font-weight: 500; color: var(--fg); }
+.brand .name b { color: var(--accent); font-weight: 800; }
+.brand .ver, .brand .byline { font-size: .8rem; color: var(--muted); }
+.mini-search { flex: 1 1 14rem; max-width: 26rem; }
+.mini-search input { width: 100%; }
+/* The landing page has its own big search box: the header one would be a duplicate. */
+body.home .mini-search { visibility: hidden; }
+.tools { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+.tools a { padding: .4rem .5rem; font-size: .92rem; }
+
+/* ----------------------------------------------------------------- controls */
+input[type="search"] {
+  padding: .45rem .7rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); transition: border-color .2s;
+}
+input[type="search"]:focus { border-color: var(--accent); outline: none; }
+.btn {
+  padding: .45rem .9rem; border: 1px solid var(--accent); border-radius: var(--radius);
+  background: var(--accent); color: #fff; cursor: pointer; transition: opacity .2s, background .2s;
+}
+.btn:hover { opacity: .9; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.icon-btn {
+  min-width: 2.2rem; height: 2.2rem; padding: 0 .4rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); cursor: pointer; font-size: .9rem; transition: border-color .2s;
+}
+.icon-btn:hover { border-color: var(--accent); }
+.link-btn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: inherit; }
+.link-btn:hover { text-decoration: underline; }
+.pill {
+  display: inline-block; padding: .05rem .6rem; border-radius: 999px; font-size: .8rem;
+  background: rgb(var(--accent-rgb) / .12); color: var(--fg); margin: 0 .3rem .3rem 0;
+}
+.c { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-weight: 700; white-space: nowrap; }
+.score { font-size: .78rem; color: var(--muted); }
+
+/* ------------------------------------------------------------------- layout */
+main { max-width: var(--maxw); margin: 0 auto; padding: 1rem; }
+.sec { margin: 1.4rem 0; }
+.sec ul { margin: 0; padding-left: 1.3rem; }
+.sec li { margin: .2rem 0; }
+.sec.suggest { border-left: 3px solid var(--line); padding-left: .8rem; }
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain li { margin: .3rem 0; }
+.foot {
+  max-width: var(--maxw); margin: 2rem auto 0; padding: 1rem; border-top: 1px solid var(--line);
+  font-size: .92rem;
+}
+.foot p { margin: .35rem 0; }
+
+/* ------------------------------------------------------------------ landing */
+.hero { text-align: center; padding: 1.2rem 0 .5rem; }
+.hero h1 { font-size: 2.2rem; font-weight: 500; }
+.hero h1 b { color: var(--accent); font-weight: 800; }
+.hero .tag { color: var(--muted); margin: 0 0 1rem; }
+.searchbox { max-width: 42rem; margin: 0 auto; }
+.vpick { display: flex; justify-content: center; gap: 1rem; margin-bottom: .5rem; }
+.vpick label { cursor: pointer; }
+.qrow { display: flex; gap: .5rem; }
+.qrow input { flex: 1; font-size: 1.05rem; padding: .65rem .9rem; }
+.status { color: var(--muted); min-height: 1.4em; margin: .6rem 0; }
+.status.error { color: var(--danger); }
+.results { text-align: left; max-width: 46rem; margin: 0 auto; padding-left: 1.6rem; }
+.results li { margin: .55rem 0; }
+.results .why { display: block; font-size: .86rem; color: var(--muted); }
+.results .path { display: block; font-size: .8rem; color: var(--muted); }
+.results .exact { font-weight: 700; color: var(--accent); }
+
+.grids { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }
+ul.chapters { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.chap {
+  display: block; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); color: var(--fg); transition: border-color .2s;
+}
+.chap:hover { border-color: var(--accent); text-decoration: none; }
+.chap .c { color: var(--accent); }
+.chap .muted { font-size: .8rem; }
+.version-index ul.chapters { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+
+/* --------------------------------------------------------------- code pages */
+.crumbs { font-size: .86rem; color: var(--muted); }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--accent); }
+.code-page h1 .c { color: var(--accent); margin-right: .2rem; }
+.pills { margin: .2rem 0 .6rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.star { font-size: 1.1rem; line-height: 1; }
+.star.on { color: #e0a800; border-color: #e0a800; }
+.md-link { font-size: .88rem; }
+.ref { font-size: .9rem; }
+ul.tree { list-style: none; padding-left: 1rem; border-left: 1px solid var(--line); }
+.sec > ul.tree { padding-left: .2rem; border-left: 0; }
+ul.tree li { margin: .25rem 0; }
+details > summary { cursor: pointer; }
+details > summary::marker { color: var(--accent); }
+
+/* -------------------------------------------------------------- prose pages */
+.prose { max-width: 46rem; }
+.prose li { margin: .3rem 0; }
+.e404 { text-align: center; padding: 3rem 0; }
+
+/* ------------------------------------------------------------------ banners */
+#banners { position: sticky; top: 0; z-index: 50; }
+.error-banner, .dev-banner {
+  display: flex; align-items: flex-start; gap: .6rem; padding: .55rem 1rem; font-size: .92rem;
+}
+.error-banner { background: var(--danger-bg); color: var(--danger); border-bottom: 1px solid var(--danger); }
+.error-banner > span:first-child { flex: 1; }
+.dev-banner { background: rgb(var(--accent-rgb) / .14); border-bottom: 1px solid var(--accent); cursor: pointer; }
+.dev-banner > span { flex: 1; }
+.banner-close { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1.2rem; line-height: 1; }
+
+/* ------------------------------------------------------------------- popups */
+dialog.popup {
+  max-width: min(40rem, 92vw); max-height: 85vh; padding: 1.2rem 1.4rem; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--bg); color: var(--fg);
+}
+dialog.popup::backdrop { background: rgb(0 0 0 / .45); }
+dialog.popup h2 { margin-top: 0; }
+dialog.popup .close { position: absolute; top: .6rem; right: .8rem; }
+.changelog-release h3 { font-size: 1rem; display: flex; justify-content: space-between; gap: 1rem; }
+.changelog-release h4 { font-size: .92rem; margin: .6rem 0 .2rem; color: var(--muted); }
+kbd {
+  display: inline-block; min-width: 1.6rem; padding: .05rem .4rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); font-family: ui-monospace, monospace; text-align: center;
+}
+table.keys td { padding: .25rem .6rem .25rem 0; }
+
+/* ------------------------------------------------------------------- mobile */
+@media (max-width: 560px) {
+  .grids { grid-template-columns: 1fr; }
+  .brand .byline { display: none; }
+  .mini-search { order: 3; flex-basis: 100%; max-width: none; }
+  body.home .mini-search { display: none; }
+  h1 { font-size: 1.35rem; }
+  .hero h1 { font-size: 1.8rem; }
+}
