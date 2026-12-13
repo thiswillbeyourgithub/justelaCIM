@@ -209,10 +209,14 @@ details > summary::marker { color: var(--accent); }
 .banner-close { border: 0; background: none; color: inherit; cursor: pointer; font-size: 1.2rem; line-height: 1; }
 
 /* ------------------------------------------------------------------- popups */
+/* No padding on the dialog itself: a click that lands on the <dialog> element is a
+   click on the backdrop (popup.js closes on it), so the padding lives on .popup-inner. */
 dialog.popup {
-  max-width: min(40rem, 92vw); max-height: 85vh; padding: 1.2rem 1.4rem; border: 1px solid var(--line);
+  max-width: min(40rem, 92vw); max-height: 85vh; padding: 0; border: 1px solid var(--line);
   border-radius: var(--radius); background: var(--bg); color: var(--fg);
 }
+.popup-inner { position: relative; padding: 1.2rem 1.4rem; }
+.popup-body .more { margin-top: .8rem; }
 dialog.popup::backdrop { background: rgb(0 0 0 / .45); }
 dialog.popup h2 { margin-top: 0; }
 dialog.popup .close { position: absolute; top: .6rem; right: .8rem; }
