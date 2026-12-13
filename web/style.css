@@ -227,6 +227,7 @@ kbd {
   background: var(--card); font-family: ui-monospace, monospace; text-align: center;
 }
 table.keys td { padding: .25rem .6rem .25rem 0; }
+.shortcuts-popup label.switch { display: block; margin-bottom: .8rem; font-weight: 600; }
 
 /* ------------------------------------------------------------------- mobile */
 @media (max-width: 560px) {
