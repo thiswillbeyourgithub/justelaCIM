@@ -1,0 +1,40 @@
+{"q": "f32.1", "v": "cim10", "expect": ["F32.1"]}
+{"q": "F321", "v": "cim10", "expect": ["F32.1"]}
+{"q": "trouble de l'adaptation", "v": "cim10", "expect": ["F43.2"]}
+{"q": "dépression moyenne", "v": "cim10", "expect": ["F32.1"]}
+{"q": "déprimé depuis des semaines, ne prend plus plaisir à rien", "v": "cim10", "expect": ["F32", "F32.0", "F32.1", "F32.2", "F32.9"]}
+{"q": "ne dort plus, parle très vite, dépense tout son argent", "v": "cim10", "expect": ["F30", "F30.0", "F30.1", "F30.2", "F30.9", "F31", "F31.1", "F31.2"]}
+{"q": "crises d'angoisse soudaines avec palpitations", "v": "cim10", "expect": ["F41.0"]}
+{"q": "s'inquiète pour tout en permanence", "v": "cim10", "expect": ["F41.1"]}
+{"q": "entend des voix, se croit persécuté", "v": "cim10", "expect": ["F20", "F20.0", "F20.9", "F22.0", "F23"]}
+{"q": "lave ses mains cent fois par jour", "v": "cim10", "expect": ["F42", "F42.0", "F42.1", "F42.2", "F42.9"]}
+{"q": "cauchemars et flashbacks après un accident", "v": "cim10", "expect": ["F43.1"]}
+{"q": "se fait vomir après avoir trop mangé", "v": "cim10", "expect": ["F50.2", "F50.3"]}
+{"q": "refuse de manger, très maigre, peur de grossir", "v": "cim10", "expect": ["F50.0", "F50.1"]}
+{"q": "enfant agité qui n'arrive pas à se concentrer", "v": "cim10", "expect": ["F90", "F90.0", "F90.1", "F90.9"]}
+{"q": "autisme", "v": "cim10", "expect": ["F84.0", "F84.1", "F84.5"]}
+{"q": "sevrage alcoolique", "v": "cim10", "expect": ["F10.3", "F10.4"]}
+{"q": "delirium tremens", "v": "cim10", "expect": ["F10.4"]}
+{"q": "maladie d'Alzheimer", "v": "cim10", "expect": ["G30", "G30.0", "G30.1", "G30.8", "G30.9", "F00", "F00.9"]}
+{"q": "tentative de suicide par médicaments", "v": "cim10", "expect": ["X60", "X61", "X62", "X63", "X64"]}
+{"q": "insomnie", "v": "cim10", "expect": ["G47.0", "F51.0"]}
+{"q": "infarctus du myocarde", "v": "cim10", "expect": ["I21", "I21.0", "I21.1", "I21.2", "I21.3", "I21.4", "I21.9"]}
+{"q": "douleur thoracique serrante à l'effort", "v": "cim10", "expect": ["I20", "I20.8", "I20.9", "R07.4"]}
+{"q": "hypertension", "v": "cim10", "expect": ["I10"]}
+{"q": "diabète de type 2", "v": "cim10", "expect": ["E11", "E11.9"]}
+{"q": "pneumonie", "v": "cim10", "expect": ["J18", "J18.9"]}
+{"q": "asthme", "v": "cim10", "expect": ["J45", "J45.9"]}
+{"q": "migraine", "v": "cim10", "expect": ["G43", "G43.9"]}
+{"q": "appendicite", "v": "cim10", "expect": ["K35", "K37"]}
+{"q": "fracture du col du fémur", "v": "cim10", "expect": ["S72.0"]}
+{"q": "covid", "v": "cim10", "expect": ["U07.1", "U07.2"]}
+{"q": "grippe", "v": "cim10", "expect": ["J11", "J11.1", "J10", "J09"]}
+{"q": "mal de dos en bas", "v": "cim10", "expect": ["M54.5"]}
+{"q": "low back pain", "v": "cim10", "expect": ["M54.5"]}
+{"q": "panic attacks", "v": "cim10", "expect": ["F41.0"]}
+{"q": "hearing voices", "v": "cim10", "expect": ["F20", "F20.0", "F20.9", "F23", "F44.8"]}
+{"q": "heart attack", "v": "cim10", "expect": ["I21", "I21.9"]}
+{"q": "sequelle d'avc", "v": "cim10", "expect": ["I69", "I69.3", "I69.4", "I69.8"]}
+{"q": "burn out", "v": "cim10", "expect": ["Z73.0"]}
+{"q": "zona", "v": "cim10", "expect": ["B02", "B02.9"]}
+{"q": "varicelle", "v": "cim10", "expect": ["B01", "B01.9"]}
