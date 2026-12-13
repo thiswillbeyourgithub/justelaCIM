@@ -48,6 +48,30 @@ VERSIONS = ("cim10", "cim11")
 LANGS = ("fr", "en")
 
 
+def key_of(record: dict) -> str:
+    """Owner key of a record: the WHO linearization id for cim11, the code for cim10.
+
+    It is what rows, vectors, the index and maps.json are keyed by. CIM-11 needs
+    the id because 1360 blocks and 159 windows have no code, and the residual
+    categories have ids like "578635574/other" (6A70.Y).
+    """
+    return record["id"] if record["v"] == "cim11" else record["code"]
+
+
+def slug(record: dict) -> str:
+    """The page name of a record, as in /cim10/<slug> and /cim11/<slug>.
+
+    The code when there is one ("F32.1", "6A70.Y", "F30-F39"), so URLs are what
+    a coder would type. A codeless CIM-11 block uses its WHO block id
+    ("BlockL1-1A0"), and anything else its linearization id with "/" turned
+    into "-" ("508325484"), which never collides with a code: codes hold a
+    letter in second or third position, ids are digits only.
+    """
+    if record["code"]:
+        return record["code"]
+    return record.get("block_id") or record["id"].replace("/", "-")
+
+
 def squash_spaces(text: str) -> str:
     """Collapse every run of whitespace (CRLF from the ClaML included) to one space."""
     return re.sub(r"\s+", " ", text).strip()

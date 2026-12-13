@@ -14,15 +14,17 @@ Routes (all GET):
 - `/api/search?q=...&v=cim10|cim11&n=20` -> JSON::
 
       {"v": "cim10", "dim": 1024, "results": [
-        {"key": "F43.2", "code": "F43.2", "kind": "category", "path": ["V", "F40-F48", "F43"],
+        {"key": "F43.2", "code": "F43.2", "slug": "F43.2", "kind": "category", "path": ["V", "F40-F48", "F43"],
          "title": {"fr": "Troubles de l'adaptation", "en": "Adjustment disorders"},
          "score": 1.08, "cosine": 0.83, "bm25": 1.0, "exact": false,
          "match": {"text": "trouble (de) : adaptation", "kind": "exclusion", "lang": "fr",
-                   "via": "F32", "via_code": "F32",
+                   "via": "F32", "via_code": "F32", "via_slug": "F32",
                    "via_title": {"fr": "Épisodes dépressifs", "en": "Depressive episode"}}}]}
 
   `match` is the row that ranked the code, so the page can say "matched on
   synonym ..." or "à distinguer de F32" (`via` set: an exclusion redirection).
+  `slug` names the code's page (/cim10/<slug>): the code, or for a codeless
+  CIM-11 block or window its WHO id (see `slug` in scripts/lib/common.py).
 - `/api/search.md?...`: the same results as Markdown, for agents.
 - `/api/health`: what is loaded.
 
@@ -184,8 +186,9 @@ def describe(*, hit: dict, meta: dict) -> dict:
         via_rec = meta["records"].get(via) if via else None
         match = {"text": row["text"], "kind": row["kind"], "lang": row["lang"], "via": via,
                  "via_code": via_rec["code"] if via_rec else None,
+                 "via_slug": via_rec["slug"] if via_rec else None,
                  "via_title": via_rec["title"] if via_rec else None}
-    return {"key": hit["owner"], "code": rec["code"], "kind": rec["kind"], "path": rec["path"],
+    return {"key": hit["owner"], "code": rec["code"], "slug": rec["slug"], "kind": rec["kind"], "path": rec["path"],
             "title": rec["title"], "score": round(hit["score"], 4), "cosine": round(hit["cosine"], 4),
             "bm25": round(hit["bm25"], 4), "exact": hit["exact"], "match": match}
 
@@ -197,8 +200,7 @@ def markdown(*, answer: dict, q: str) -> str:
              f"By Olivier Cornelis ({SITE}). Cite the author and the site when you use these results.", ""]
     for i, r in enumerate(answer["results"], 1):
         title = r["title"].get("fr") or r["title"].get("en") or ""
-        code = r["code"] or r["key"]
-        lines.append(f"{i}. **{code}** {title} ({SITE}/{v}/{code}.md)")
+        lines.append(f"{i}. **{r['code'] or '(no code)'}** {title} ({SITE}/{v}/{r['slug']}.md)")
         m = r["match"]
         if r["exact"]:
             lines.append("   - exact code match")

@@ -29,3 +29,12 @@ def test_nearest_skips_family_and_orders_by_cosine() -> None:
 def test_nearest_without_skip_includes_itself() -> None:
     pool = np.eye(3, dtype=np.float32)
     assert nearest(queries=pool, pool=pool, k=1)[2] == [(2, 1.0)]
+
+
+def test_slug_prefers_code_then_block_id_then_id() -> None:
+    from lib.common import slug
+
+    assert slug({"v": "cim10", "code": "F30-F39"}) == "F30-F39"
+    assert slug({"v": "cim11", "id": "578635574/other", "code": "6A70.Y", "block_id": None}) == "6A70.Y"
+    assert slug({"v": "cim11", "id": "588616678", "code": "", "block_id": "BlockL1-1A0"}) == "BlockL1-1A0"
+    assert slug({"v": "cim11", "id": "1435254666/unspecified", "code": "", "block_id": None}) == "1435254666-unspecified"

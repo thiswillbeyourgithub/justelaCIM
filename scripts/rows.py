@@ -70,7 +70,7 @@ import click
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib.common import LANGS, VERSIONS, WORK, fold, read_jsonl, write_jsonl  # noqa: E402
+from lib.common import LANGS, VERSIONS, WORK, fold, key_of, read_jsonl, write_jsonl  # noqa: E402
 
 MAX_DEFINITION = 1500
 CONTEXT_DEPTH = 2
@@ -152,7 +152,6 @@ def make_rows(records: list[dict], *, context: str = DEFAULT_CONTEXT) -> Iterato
         (owner, via, lang) on the folded text, so "Choc culturel" listed twice
         is embedded once.
     """
-    key_of = (lambda r: r["id"]) if records and records[0]["v"] == "cim11" else (lambda r: r["code"])
     by_key = {key_of(r): r for r in records}
     seen: set[tuple] = set()
 

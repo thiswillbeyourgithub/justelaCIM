@@ -35,9 +35,9 @@ ROWS = [
     {"owner": "F43.2", "via": "F32", "lang": "fr", "kind": "exclusion", "text": "réaction dépressive brève"},
 ]
 CODES = {"F32": "F32", "F43.2": "F43.2"}
-RECORDS = {"F32": {"code": "F32", "kind": "category", "title": {"fr": "Épisodes dépressifs", "en": "Depressive episode"},
+RECORDS = {"F32": {"code": "F32", "slug": "F32", "kind": "category", "title": {"fr": "Épisodes dépressifs", "en": "Depressive episode"},
                    "path": ["V"]},
-           "F43.2": {"code": "F43.2", "kind": "category", "title": {"fr": "Troubles de l'adaptation", "en": "Adjustment disorders"},
+           "F43.2": {"code": "F43.2", "slug": "F43.2", "kind": "category", "title": {"fr": "Troubles de l'adaptation", "en": "Adjustment disorders"},
                      "path": ["V", "F43"]}}
 
 

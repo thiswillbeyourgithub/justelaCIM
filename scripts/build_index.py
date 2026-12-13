@@ -47,7 +47,7 @@ import numpy as np
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib.common import DIST, VECTORS, VERSIONS, WORK, read_jsonl, write_json  # noqa: E402
+from lib.common import DIST, VECTORS, VERSIONS, WORK, key_of, read_jsonl, slug, write_json  # noqa: E402
 from ranking import Index  # noqa: E402  (on sys.path through lib.common)
 
 INDEX_DIR = DIST / "index"
@@ -62,11 +62,6 @@ CHUNK = 2048
 # Row fields the service sends back for "matched on ...": the context and the
 # row number are bake details the visitor never sees.
 SERVED_ROW_FIELDS = ("owner", "via", "lang", "kind", "text")
-
-
-def key_of(record: dict) -> str:
-    """Owner key of a record: the WHO linearization id for cim11, the code for cim10."""
-    return record["id"] if record["v"] == "cim11" else record["code"]
 
 
 def code_vectors(*, rows: list[dict], vectors: np.ndarray, keys: list[str]) -> np.ndarray:
@@ -134,8 +129,8 @@ def main(*, bake: str, dim: int) -> None:
     for v, (records, rows, vectors) in loaded.items():
         codes = {key_of(r): r["code"] for r in records}
         extra = {"v": v, "dim": dim, "bake": bake,
-                 "records": {key_of(r): {"code": r["code"], "kind": r["kind"], "title": r["title"],
-                                         "path": r["path"]} for r in records}}
+                 "records": {key_of(r): {"code": r["code"], "slug": slug(r), "kind": r["kind"],
+                                         "title": r["title"], "path": r["path"]} for r in records}}
         served = [{f: r[f] for f in SERVED_ROW_FIELDS} for r in rows]
         Index.build(vectors=vectors, rows=rows, codes=codes, dim=dim).save(
             out_dir=INDEX_DIR / v, rows=served, codes=codes, extra=extra)

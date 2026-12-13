@@ -46,7 +46,7 @@ from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from embed import ONNX_EMBED, load_sibling  # noqa: E402
-from lib.common import ROOT, VECTORS, VERSIONS, WORK, read_jsonl  # noqa: E402
+from lib.common import ROOT, VECTORS, VERSIONS, WORK, key_of, read_jsonl  # noqa: E402
 from ranking import Index, search  # noqa: E402  (on sys.path through lib.common)
 
 QUERIES = ROOT / "eval" / "queries.jsonl"
@@ -97,12 +97,11 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
             logger.warning(f"{v}: {len(todo)} queries, vectors {'found' if vec_path.exists() else 'missing'}, skipped")
             continue
         records = list(read_jsonl(WORK / f"{v}.jsonl"))
-        key = (lambda r: r["id"]) if v == "cim11" else (lambda r: r["code"])
-        codes = {key(r): r["code"] for r in records}
-        by_code = {r["code"]: key(r) for r in records if r["code"]}
-        titles = {key(r): r["title"]["fr"] or r["title"]["en"] for r in records}
+        codes = {key_of(r): r["code"] for r in records}
+        by_code = {r["code"]: key_of(r) for r in records if r["code"]}
+        titles = {key_of(r): r["title"]["fr"] or r["title"]["en"] for r in records}
         # Each key's ancestors, to accept descendants of an expected code (see the docstring).
-        ancestors = {key(r): set(r["path"]) for r in records}
+        ancestors = {key_of(r): set(r["path"]) for r in records}
         rows = list(read_jsonl(WORK / f"rows_{v}.jsonl"))
         vectors = np.load(vec_path, mmap_mode="r")
         if len(vectors) != len(rows):
