@@ -10,7 +10,7 @@ Input: `dist/work/cim10.jsonl` and `cim11.jsonl`. Output:
 
     {"row": 81234, "owner": "6A70", "via": None, "lang": "fr", "kind": "synonym",
      "text": "dépression unipolaire, épisode unique",
-     "context": "Troubles de l'humeur > Troubles dépressifs"}
+     "context": "Trouble dépressif, épisode unique"}
 
 `owner` is the code for CIM-10 ("F32.1", "F30-F39", "V") and the
 linearization id for CIM-11 ("578635574", see `normalize_cim11.py`). The search
@@ -35,14 +35,27 @@ What becomes a row, and why
 Not embedded: notes, coding hints, 5th-character tables, CIM-11 grouping
 windows (they only gather cross references), postcoordination axes.
 
-`context` is the titles of the two nearest ancestors. It disambiguates short
-titles: "Autres" under "Troubles anxieux" is not "Autres" under "Fractures".
+`context` is what the encoder reads before the text (see `context_for`). By
+default ("owner") it is the owner's own title on every row but the title row,
+which gets the titles of its two nearest ancestors instead. So the exclusion
+fragment "os du nez" is embedded as "Fracture des os du crâne et de la face |
+os du nez", and the title "Autres" under "Troubles anxieux" is not "Autres"
+under "Fractures". Without it, such short fragments sat close to every query
+and crowded out the right codes. eval.py on the 40 CIM-10 queries, dim 1024,
+no BM25 (2026-12-13)::
+
+    context   R@1   R@5   R@10  MRR   characters embedded
+    path      0.42  0.62  0.80  0.53  7.1 M   (ancestors on own rows)
+    owner     0.57  0.70  0.80  0.65  6.3 M   (the default)
+    both      0.50  0.82  0.85  0.63  8.8 M   (ancestors > owner title)
+    none      0.45  0.70  0.78  0.57  2.4 M
+
 `embed_text` joins context and text; it is what `embed.py` feeds the encoder,
 while the BM25 rescoring only looks at `text`.
 
 Usage::
 
-    uv run scripts/rows.py
+    uv run scripts/rows.py [--context owner|path|both|none]
 
 Written by Claude Code (Opus 5.5).
 """
@@ -62,6 +75,10 @@ from lib.common import LANGS, VERSIONS, WORK, fold, read_jsonl, write_jsonl  # n
 MAX_DEFINITION = 1500
 CONTEXT_DEPTH = 2
 SEPARATOR = " | "
+# What goes before the text of a row (see `context_for`). The default is the one
+# eval.py measured best; the others stay selectable to re-run that comparison.
+CONTEXT_MODES = ("path", "owner", "both", "none")
+DEFAULT_CONTEXT = "owner"
 
 
 def embed_text(row: dict) -> str:
@@ -93,13 +110,40 @@ def title_in(rec: dict, lang: str) -> str | None:
     return rec["title"].get(lang) or next((rec["title"][l] for l in LANGS if rec["title"].get(l)), None)
 
 
-def make_rows(records: list[dict]) -> Iterator[dict]:
+def context_for(*, rec: dict, lang: str, kind: str, mode: str, by_key: dict) -> str:
+    """The context prefix of a row of `kind` owned by `rec`, in `lang`.
+
+    For F43.2 ("Troubles de l'adaptation", under "Troubles mentaux >
+    Troubles névrotiques...") and its synonym row "Choc culturel":
+
+    - "path":  "Troubles mentaux > Troubles névrotiques..." on own rows, nothing
+      on exclusion rows (their text names the concept already);
+    - "owner": the owner's title ("Troubles de l'adaptation") on every row but the
+      title row, which keeps the path. A bare "os du nez" exclusion row thus
+      becomes "Os du crâne et de la face | os du nez", which stops such short
+      fragments from matching any query;
+    - "both":  path then owner title on every row but the title row;
+    - "none":  no context at all.
+    """
+    if mode == "none":
+        return ""
+    ancestors = [by_key[a] for a in rec["path"][-CONTEXT_DEPTH:] if a in by_key]
+    path = " > ".join(t for a in ancestors if (t := title_in(a, lang)))
+    if kind == "title" or mode == "path":
+        return "" if kind == "exclusion" else path
+    own = title_in(rec, lang) or ""
+    return own if mode == "owner" else " > ".join(x for x in (path, own) if x)
+
+
+def make_rows(records: list[dict], *, context: str = DEFAULT_CONTEXT) -> Iterator[dict]:
     """Yield the rows of one classification, without `row` numbers.
 
     Parameters
     ----------
     records : list[dict]
         Records of `cim10.jsonl` or `cim11.jsonl`.
+    context : str
+        One of `CONTEXT_MODES`, see `context_for`.
 
     Yields
     ------
@@ -126,8 +170,6 @@ def make_rows(records: list[dict]) -> Iterator[dict]:
             continue
         key = key_of(rec)
         for lang in LANGS:
-            ancestors = [by_key[a] for a in rec["path"][-CONTEXT_DEPTH:] if a in by_key]
-            context = " > ".join(t for a in ancestors if (t := title_in(a, lang)))
             pieces = [("title", rec["title"].get(lang))]
             pieces += [("synonym", s) for s in rec.get("synonyms", {}).get(lang, [])]
             pieces += [("synonym", i["text"]) for i in rec["inclusions"][lang]]
@@ -136,17 +178,21 @@ def make_rows(records: list[dict]) -> Iterator[dict]:
                 definition = definition[:MAX_DEFINITION].rsplit(" ", 1)[0] + " …"
             pieces.append(("definition", definition))
             for kind, text in pieces:
-                if r := row(owner=key, via=None, lang=lang, kind=kind, text=text, context=context):
+                ctx = context_for(rec=rec, lang=lang, kind=kind, mode=context, by_key=by_key)
+                if r := row(owner=key, via=None, lang=lang, kind=kind, text=text, context=ctx):
                     yield r
             for item in rec["exclusions"][lang]:
                 for target in ref_targets(item):
                     if target in by_key and target != key:
-                        if r := row(owner=target, via=key, lang=lang, kind="exclusion", text=item["text"], context=""):
+                        ctx = context_for(rec=by_key[target], lang=lang, kind="exclusion", mode=context, by_key=by_key)
+                        if r := row(owner=target, via=key, lang=lang, kind="exclusion", text=item["text"], context=ctx):
                             yield r
 
 
 @click.command()
-def main() -> None:
+@click.option("--context", type=click.Choice(CONTEXT_MODES), default=DEFAULT_CONTEXT, show_default=True,
+              help="Context prefix of each row, see context_for.")
+def main(*, context: str) -> None:
     """Build dist/work/rows_<v>.jsonl for both classifications."""
     for v in VERSIONS:
         source = WORK / f"{v}.jsonl"
@@ -155,7 +201,7 @@ def main() -> None:
             logger.warning(f"{v}: {source} missing (run normalize_{v}.py), skipped")
             continue
         records = list(read_jsonl(source))
-        rows = [{"row": n, **r} for n, r in enumerate(make_rows(records))]
+        rows = [{"row": n, **r} for n, r in enumerate(make_rows(records, context=context))]
         counts: dict[str, int] = {}
         for r in rows:
             counts[f"{r['lang']}/{r['kind']}"] = counts.get(f"{r['lang']}/{r['kind']}", 0) + 1
