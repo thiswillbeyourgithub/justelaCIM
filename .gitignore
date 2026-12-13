@@ -5,5 +5,5 @@ data/vectors/
 dist/
 # Real deployment settings and secrets; docker/env.example is the committed template.
 docker/.env
-# WHO API credentials (ICD_CLIENT_ID, ICD_CLIENT_SECRET) read by scripts/fetch_icd10_en.py.
+# WHO API credentials (ICD_CLIENT_ID, ICD_CLIENT_SECRET) read by scripts/fetch_who.py.
 /.env

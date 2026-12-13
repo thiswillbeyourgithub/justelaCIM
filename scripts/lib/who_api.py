@@ -1,11 +1,11 @@
 """A minimal client for the WHO ICD API (v2), online or in the local container.
 
-Two scripts talk to the same API through this one client:
+`scripts/fetch_who.py` uses it against two servers:
 
-- `fetch_cim10_en.py` reads ICD-10 2019 in English from the ONLINE API, which
-  needs OAuth2 client credentials (the container does not serve ICD-10);
-- `fetch_icd11.py` reads ICD-11 MMS from the LOCAL container started by
-  `scripts/run_icd_api.sh`, which needs no token.
+- the ONLINE API (https://id.who.int), for ICD-10 2019 English and for ICD-11;
+  it needs OAuth2 client credentials;
+- the LOCAL WHO container started by `scripts/run_icd_api.sh` (ICD-11 only,
+  it does not serve ICD-10), which needs no token.
 
 Only the standard library is used (urllib), so the scripts stay light. Requests
 are retried with a backoff because the online API answers the odd 5xx or

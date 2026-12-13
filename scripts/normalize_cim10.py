@@ -4,7 +4,7 @@
 # ///
 """Turn the ATIH ClaML (French) and the WHO dump (English) into one record per CIM-10 code.
 
-Inputs (see fetch_cim10_fr.py and fetch_cim10_en.py):
+Inputs (see fetch_cim10_fr.py and fetch_who.py):
 
 - `data/raw/atih/cim10fr_claml.xml`: the reference. Every code of the site comes
   from here, with its French title, definition, inclusions, exclusions, notes
@@ -79,10 +79,11 @@ import click
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fetch_who import dump_path  # noqa: E402
 from lib.common import RAW, WORK, squash_spaces, write_jsonl  # noqa: E402
 
 CLAML = RAW / "atih" / "cim10fr_claml.xml"
-WHO_DUMP = RAW / "who" / "icd10_2019_en.jsonl"
+WHO_DUMP = dump_path(tree="icd10", lang="en")
 OUT = WORK / "cim10.jsonl"
 
 # One CIM-10 code: a letter, two digits, then optionally a dot and up to three
