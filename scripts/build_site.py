@@ -19,7 +19,9 @@ What it writes (URL -> file; Caddy maps `/x` to `x.html`, see docker/Caddyfile):
 - `404.html`, `llms.txt`, `robots.txt`, `sitemap.xml` (an index: one file
   per classification, since 37211 + 13044 URLs pass the 50000 a sitemap holds);
 - `strings.js`: `window.__I18N__`, the UI strings for the JavaScript, from the
-  same `web/strings.json` that fills the HTML.
+  same `web/strings.json` that fills the HTML;
+- `changelog.json`: every `docs/changelog/<version>/changelog.md`, for the
+  "What's new" popup (web/js/whats-new.js), compiled by `lib/changelog.py`.
 
 Every page is `web/_layout.html` (the shared header and footer) with its slots
 filled. The layout's `{{t:...}}` slots are filled once, the per-page slots by
@@ -46,6 +48,7 @@ import click
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib.changelog import compile_changelog  # noqa: E402
 from lib.common import DIST, ROOT, VERSIONS, WORK, read_jsonl  # noqa: E402
 from lib.site import (  # noqa: E402
     SITE, Site, Strings, Version, bi, code_description, code_jsonld, code_main,
@@ -280,6 +283,7 @@ def main(only: tuple[str, ...]) -> None:
     WWW.mkdir(parents=True, exist_ok=True)
     copy_static()
     write(WWW / "strings.js", strings_js(site.strings))
+    write(WWW / "changelog.json", json.dumps(compile_changelog(ROOT / "docs" / "changelog"), ensure_ascii=False))
     for ver in site.versions.values():
         write_code_pages(site, layout, ver, set(only))
         write_version_index(site, layout, ver)
