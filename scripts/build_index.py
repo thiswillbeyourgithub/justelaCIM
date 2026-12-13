@@ -5,7 +5,7 @@
 """Build what the search service loads, and the semantic neighbours of every code.
 
 Inputs: `dist/work/<v>.jsonl` (records), `dist/work/rows_<v>.jsonl` (rows) and
-`data/vectors/<bake>/<v>.npy` (one vector per row). Outputs:
+`VECTORS/<bake>/<v>.npy (lib/common.py)` (one vector per row). Outputs:
 
 - `dist/index/<v>/` for the service (`server/search.py`), written by
   `ranking.Index.save`: `bits.npy` (1 bit per dim), `q8.npy` (int8, memory
@@ -124,7 +124,7 @@ def load_version(*, v: str, bake: str) -> tuple[list[dict], list[dict], np.ndarr
 
 
 @click.command()
-@click.option("--bake", default="main", show_default=True, help="Bake name under data/vectors/.")
+@click.option("--bake", default="main", show_default=True, help="Bake name under data/vectors/bakes_ignore_backups/.")
 @click.option("--dim", default=DIM, show_default=True, help="Served index width (MRL cut).")
 def main(*, bake: str, dim: int) -> None:
     """Write dist/index/<v>/ and dist/work/neighbours.json."""

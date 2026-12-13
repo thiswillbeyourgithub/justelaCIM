@@ -8,8 +8,11 @@ Directory layout, defined here once so no script hardcodes a path:
 
 - `data/raw/`     downloads (ATIH ClaML, WHO API dumps). Re-fetchable, gitignored.
 - `dist/work/`    normalized records and embeddable rows. Cheap to rebuild, gitignored.
-- `data/vectors/` the baked embeddings. Expensive (GPU), kept out of `dist/` so
-                  that wiping `dist/` never costs a re-bake. Gitignored.
+- `data/vectors/bakes_ignore_backups/` the baked embeddings (`VECTORS`). Expensive
+                  (GPU), kept out of `dist/` so that wiping `dist/` never costs a
+                  re-bake. Gitignored, and the `ignore_backups` folder name keeps
+                  these hundreds of reproducible megabytes out of the restic and
+                  Syncthing copies of the repo.
 - `dist/index/`   what the search service loads. `dist/www/` the static site.
 
 Written by Claude Code (Opus 5.5).
@@ -36,7 +39,7 @@ from text import fold  # noqa: E402,F401  (re-exported for the build scripts)
 
 RAW = ROOT / "data" / "raw"
 WORK = ROOT / "dist" / "work"
-VECTORS = ROOT / "data" / "vectors"
+VECTORS = ROOT / "data" / "vectors" / "bakes_ignore_backups"
 DIST = ROOT / "dist"
 
 # The two classifications. The short ids are used in URLs (/cim10/F32), file names

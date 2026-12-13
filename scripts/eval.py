@@ -72,7 +72,7 @@ def cut(vec: np.ndarray, dim: int) -> np.ndarray:
 
 
 @click.command()
-@click.option("--name", default="main", show_default=True, help="Bake name under data/vectors/.")
+@click.option("--name", default="main", show_default=True, help="Bake name under data/vectors/bakes_ignore_backups/.")
 @click.option("--dims", default="1024,512,256", show_default=True, help="Index widths to compare.")
 @click.option("--bm25", "bm25_weights", default="0,0.05,0.1,0.2,0.3", show_default=True,
               help="BM25 weights to compare.")

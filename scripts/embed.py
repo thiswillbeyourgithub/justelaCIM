@@ -26,7 +26,7 @@ query vectors there share the tokenizer, pooling, prefixes and weights recipe. A
 local copy would drift silently (a pooling mismatch crashes nothing, results just
 get worse).
 
-Output, per classification, in `data/vectors/<name>/`:
+Output, per classification, in `data/vectors/bakes_ignore_backups/<name>/` (`VECTORS` in lib/common.py):
 
 - `<v>.npy`: float16 matrix (n_rows, 1024), L2-normalised, row i = row i of
   `rows_<v>.jsonl`. Full model width on purpose: jina v5 is Matryoshka trained,
@@ -134,11 +134,11 @@ def embed_unique(*, encoder, texts: list[str], batch_size: int) -> np.ndarray:
 @click.option("--gpu/--no-gpu", default=False, show_default=True)
 @click.option("--batch-size", default=64, show_default=True)
 @click.option("--threads", default=-1, show_default=True, help="CPU intra-op threads (-1 = all cores).")
-@click.option("--name", default="main", show_default=True, help="Bake name, i.e. the subdirectory of data/vectors/.")
+@click.option("--name", default="main", show_default=True, help="Bake name, i.e. the subdirectory of data/vectors/bakes_ignore_backups/.")
 @click.option("--force", is_flag=True, help="Re-embed even when the digest is unchanged.")
 def main(*, onnx_embed_path: Path, model_dir: Path | None, weights: str, gpu: bool, batch_size: int,
          threads: int, name: str, force: bool) -> None:
-    """Bake data/vectors/<name>/<v>.npy for both classifications."""
+    """Bake VECTORS/<name>/<v>.npy for both classifications."""
     onnx_embed = load_sibling(onnx_embed_path)
     model = onnx_embed.RUNTIME_MODEL
     prefix = onnx_embed._profile(model)["passage"]

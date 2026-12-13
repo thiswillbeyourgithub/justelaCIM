@@ -58,11 +58,11 @@ scripts/fetch_mappings.py   WHO mapping.zip -> data/raw/who/mapping/*.txt
 scripts/normalize_cim10.py  -> dist/work/cim10.jsonl   one record per code, FR+EN merged
 scripts/normalize_cim11.py  -> dist/work/cim11.jsonl   one record per entity, FR+EN merged
 scripts/rows.py             -> dist/work/rows_{cim10,cim11}.jsonl   one record per embeddable row
-scripts/embed.py            -> data/vectors/<bake>/            imports ../justelesRCP/src/onnx_embed.py
+scripts/embed.py            -> data/vectors/bakes_ignore_backups/<bake>/            imports ../justelesRCP/src/onnx_embed.py
 scripts/build_index.py      -> dist/index/ (service) + dist/www/ (static site, one page per code)
 ```
 
-All are PEP 723 scripts run with `uv run`. Each step is content-hash gated (as in justelesdocs), so re-running with nothing changed is cheap. `data/raw/` and `data/vectors/` are gitignored downloads and bakes; `dist/` holds everything derived.
+All are PEP 723 scripts run with `uv run`. Each step is content-hash gated (as in justelesdocs), so re-running with nothing changed is cheap. `data/raw/` and `data/vectors/` are gitignored downloads and bakes (the bakes in a `bakes_ignore_backups/` subfolder, out of the backups); `dist/` holds everything derived.
 
 The ATIH ClaML defines many codes through modifier tables rather than explicit classes (E10 + ".1 avec acidocétose" gives E10.1, M00.0 + 5th character "1 Épaule..." gives M00.01). The normalizer expands the 4th-character tables into real records (titled "Diabète sucré de type 1 : avec acidocétose") so that every code the WHO lists exists; 5th-character tables stay as a table on the code page.
 
