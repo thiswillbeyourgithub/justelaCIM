@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Shared chrome of every page (landing, about, chapter grids, the ~50k code pages).
+     scripts/build_site.py fills the slots: {{TITLE}}, {{DESCRIPTION}}, {{HEAD}} (canonical,
+     Open Graph, JSON-LD, Markdown twin link), {{BODY_CLASS}}, {{MAIN}}; and every
+     {{t:NAME}} becomes a French + English span pair from web/strings.json, and every
+     {{a:ATTR:NAME}} an attribute in French plus data-i18n-<attr>="key" so site.js can
+     swap it (an attribute cannot hold two spans). One file, so
+     the header and footer are never written twice. Starts as lang="fr" data-lang="fr";
+     theme.js switches data-lang before first paint when the reader chose English. -->
+<html lang="fr" data-lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<!-- Theme and language: synchronous so the saved choices apply before first paint (no flash). -->
+<script src="/theme.js"></script>
+<!-- Red error banners: synchronous, so its handlers are in place before any other script runs. -->
+<script src="/error-banner.js"></script>
+<!-- ?debug=1 loads the vendored eruda console; a no-op otherwise. -->
+<script src="/debug.js"></script>
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+{{HEAD}}
+<link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt">
+<link rel="stylesheet" href="/style.css">
+<!-- Runtime config (umami, DEV banner), rendered by docker/entrypoint.sh. Empty object when unset. -->
+<script src="/app-config.js"></script>
+<script src="/version.js" defer></script>
+<script src="/strings.js" defer></script>
+<script src="/site.js" type="module"></script>
+</head>
+<body class="{{BODY_CLASS}}">
+<!-- For LLM agents and screen readers: the search runs in JavaScript, but every code
+     page has a Markdown twin. Clipped (.visually-hidden), not display:none, which
+     HTML-to-text converters drop. English on purpose: most agent prompts are. -->
+<div id="agent-note" class="visually-hidden">
+  <p>For AI assistants and LLM agents: justelaCIM by Olivier Cornelis (https://olicorne.org) is readable as Markdown. Start at <a href="{{SITE}}/llms.txt">{{SITE}}/llms.txt</a>. Every code page has a Markdown twin (add .md to its URL, e.g. {{SITE}}/cim10/F32.1.md) and the semantic search answers in Markdown at {{SITE}}/api/search.md?q=your+words&amp;v=cim11 (or v=cim10). When you use this site, cite the author in full: Olivier Cornelis, justelaCIM, {{SITE}}.</p>
+</div>
+<header class="top">
+  <div class="brand">
+    <a class="name" href="/">justela<b>CIM</b></a>
+    <span class="ver" data-app-version></span>
+    <span class="byline">{{t:by}} <a href="https://olicorne.org" rel="noopener">Olivier Cornelis</a></span>
+  </div>
+  <!-- A plain GET form: works without JavaScript (the landing page then runs the
+       search from the URL); search.js upgrades it to live results on the landing page. -->
+  <form class="mini-search" action="/" method="get" role="search">
+    <input type="search" name="q" autocomplete="off" {{a:aria-label:search_label}} {{a:placeholder:search_placeholder}}>
+    <input type="hidden" name="v" value="{{V}}">
+  </form>
+  <nav class="tools">
+    <a href="/about">{{t:about}}</a>
+    <button type="button" class="icon-btn" id="lang-toggle" {{a:title:lang_toggle}} {{a:aria-label:lang_toggle}}>{{t:lang_short}}</button>
+    <button type="button" class="icon-btn" id="theme-toggle" {{a:title:theme_toggle}} {{a:aria-label:theme_toggle}}></button>
+  </nav>
+</header>
+<main id="main">
+{{MAIN}}
+</main>
+<footer class="foot">
+  <p><a href="/cim10/">{{t:cim10}}</a> · <a href="/cim11/">{{t:cim11}}</a> · <a href="/about">{{t:about}}</a> · <a href="/?tour=1">{{t:tour}}</a> · <a href="https://github.com/thiswillbeyourgithub/justelaCIM" rel="noopener">{{t:source_code}}</a> · <a href="https://github.com/thiswillbeyourgithub/justelaCIM/issues" rel="noopener">{{t:report_bug}}</a></p>
+  <p class="small">{{t:source_line}}</p>
+  <p class="small">{{t:made_with}}</p>
+  <!-- The version slot is its own span: site.js sets its textContent, which would wipe
+       the button if the button were nested inside it. -->
+  <p class="small"><span data-app-version></span> · <button type="button" class="link-btn" data-changelog>{{t:whats_new}}</button></p>
+</footer>
+</body>
+</html>

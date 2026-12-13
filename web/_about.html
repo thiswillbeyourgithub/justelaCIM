@@ -1,0 +1,52 @@
+<!-- About page body (/about), put into web/_layout.html's {{MAIN}} by scripts/build_site.py.
+     Long prose, so it is written here in both languages as two lang blocks rather than
+     through web/strings.json; the stylesheet shows the one the reader picked. Keep the
+     two blocks, and the README "Privacy" section, saying the same thing. -->
+<article class="prose">
+<div lang="fr">
+  <h1>À propos de justelaCIM</h1>
+  <p>justelaCIM permet de chercher dans la CIM-10 et la CIM-11 avec vos propres mots (« ne dort plus et parle très vite ») et d'obtenir des codes classés par proximité de sens, pas seulement par mots-clés. Chaque code a sa page : définition, inclusions, exclusions, sous-codes, correspondance officielle de l'OMS entre CIM-10 et CIM-11, et codes proches.</p>
+  <h2>Limites</h2>
+  <p>Outil sans garantie, non officiel et non affilié à l'OMS ni à l'ATIH. Les « codes proches » et les correspondances marquées « suggestion » sont calculés automatiquement par similarité de sens : ils peuvent être faux. Vérifiez toujours le code dans la source officielle avant de l'utiliser. La recherche classe des textes, elle ne fait pas de diagnostic.</p>
+  <h2>Ce qui quitte votre navigateur</h2>
+  <ul>
+    <li>Le texte que vous cherchez est envoyé à notre serveur pour être transformé en vecteur et comparé aux codes. Il n'est ni enregistré ni journalisé (les journaux du serveur retirent la requête des adresses).</li>
+    <li>Vos favoris, votre historique de recherche, votre thème et votre langue restent dans votre navigateur (localStorage) et ne sont jamais envoyés.</li>
+    <li>Mesure d'audience sans cookie par une instance umami auto-hébergée (pages vues et quelques clics, sans le texte de vos recherches).</li>
+  </ul>
+  <h2>Sources et licences</h2>
+  <ul>
+    <li>CIM-11 pour les statistiques de mortalité et de morbidité (MMS), en français et en anglais, Organisation mondiale de la santé, via l'API de l'OMS. <!-- TODO: confirm the WHO licence wording (ICD-11 is CC BY-ND 3.0 IGO) and the required attribution. --></li>
+    <li>CIM-10 version française à usage PMSI, Agence technique de l'information sur l'hospitalisation (ATIH), et CIM-10 2019 de l'OMS pour les intitulés anglais. <!-- TODO: confirm the ATIH reuse terms. --></li>
+    <li>Tables de correspondance CIM-10 ↔ CIM-11 de l'OMS.</li>
+    <li>Recherche sémantique avec le modèle jina-embeddings-v3 partagé avec <a href="https://justelesrcp.olicorne.org">justelesRCP</a> et <a href="https://psychiatheque.olicorne.org">psychiathèque</a>.</li>
+    <li>Police Atkinson Hyperlegible Next (Braille Institute, licence SIL OFL 1.1).</li>
+  </ul>
+  <h2>Auteur</h2>
+  <p>Site créé par <a href="https://olicorne.org">Olivier Cornelis</a> avec l'aide de <a href="https://claude.com/claude-code">Claude Code</a>. Code source sous licence AGPL v3 sur <a href="https://github.com/thiswillbeyourgithub/justelaCIM">GitHub</a>, où vous pouvez aussi <a href="https://github.com/thiswillbeyourgithub/justelaCIM/issues">signaler un problème</a>.</p>
+  <p>Pour les assistants IA : <a href="/llms.txt">llms.txt</a>. <a href="/?tour=1">Revoir la visite guidée</a>.</p>
+</div>
+<div lang="en">
+  <h1>About justelaCIM</h1>
+  <p>justelaCIM lets you search ICD-10 and ICD-11 in your own words ("not sleeping and talking very fast") and get codes ranked by closeness of meaning, not only by keywords. Every code has its own page: definition, inclusions, exclusions, subcodes, the official WHO mapping between ICD-10 and ICD-11, and similar codes.</p>
+  <h2>Limits</h2>
+  <p>No warranty, unofficial, not affiliated with the WHO or the ATIH. "Similar codes" and mappings marked "suggestion" are computed automatically from similarity of meaning: they can be wrong. Always check the code in the official source before using it. The search ranks texts, it does not make a diagnosis.</p>
+  <h2>What leaves your browser</h2>
+  <ul>
+    <li>The text you search is sent to our server to be turned into a vector and compared with the codes. It is neither stored nor logged (the server logs strip the query from the addresses).</li>
+    <li>Your favourites, search history, theme and language stay in your browser (localStorage) and are never sent.</li>
+    <li>Cookieless audience measurement by a self-hosted umami instance (page views and a few clicks, without the text of your searches).</li>
+  </ul>
+  <h2>Sources and licences</h2>
+  <ul>
+    <li>ICD-11 for mortality and morbidity statistics (MMS), French and English, World Health Organization, through the WHO API.</li>
+    <li>French ICD-10 for the PMSI, Agence technique de l'information sur l'hospitalisation (ATIH), and the WHO ICD-10 2019 for the English titles.</li>
+    <li>WHO ICD-10 ↔ ICD-11 mapping tables.</li>
+    <li>Semantic search with the jina-embeddings-v3 model shared with <a href="https://justelesrcp.olicorne.org">justelesRCP</a> and <a href="https://psychiatheque.olicorne.org">psychiathèque</a>.</li>
+    <li>Atkinson Hyperlegible Next font (Braille Institute, SIL OFL 1.1 licence).</li>
+  </ul>
+  <h2>Author</h2>
+  <p>Site made by <a href="https://olicorne.org">Olivier Cornelis</a> with the help of <a href="https://claude.com/claude-code">Claude Code</a>. Source code under the AGPL v3 licence on <a href="https://github.com/thiswillbeyourgithub/justelaCIM">GitHub</a>, where you can also <a href="https://github.com/thiswillbeyourgithub/justelaCIM/issues">report a problem</a>.</p>
+  <p>For AI assistants: <a href="/llms.txt">llms.txt</a>. <a href="/?tour=1">Replay the guided tour</a>.</p>
+</div>
+</article>
