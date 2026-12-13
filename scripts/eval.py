@@ -20,8 +20,10 @@ Output, one line per (classification, width, BM25 weight)::
 
     cim10  dim 1024  bm25 0.10   R@1 0.62  R@5 0.85  R@10 0.90  MRR 0.72  (n=40)
 
-A hit counts at rank r when the first expected code appears at position r of the
-ranked codes. `--misses` lists, for the first configuration, the queries whose
+A hit counts at rank r when the first expected code, or one of its descendants,
+appears at position r of the ranked codes: expecting "6A70" accepts "6A70.1",
+so a query file need not list every subcode (and expecting "F32.1" still
+refuses "F32"). `--misses` lists, for the first configuration, the queries whose
 expected codes are not in the top 10 and what came first instead.
 
 Usage::
@@ -99,6 +101,8 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
         codes = {key(r): r["code"] for r in records}
         by_code = {r["code"]: key(r) for r in records if r["code"]}
         titles = {key(r): r["title"]["fr"] or r["title"]["en"] for r in records}
+        # Each key's ancestors, to accept descendants of an expected code (see the docstring).
+        ancestors = {key(r): set(r["path"]) for r in records}
         rows = list(read_jsonl(WORK / f"rows_{v}.jsonl"))
         vectors = np.load(vec_path, mmap_mode="r")
         if len(vectors) != len(rows):
@@ -115,7 +119,9 @@ def main(*, name: str, dims: str, bm25_weights: str, misses: bool, onnx_embed_pa
                 ranks, missed = [], []
                 for q, vec in todo:
                     hits = search(index=index, qvec=cut(vec, dim), query=q["q"], bm25_weight=w)
-                    r = rank_of(owners=[h.owner for h in hits], expect={by_code.get(c) for c in q["expect"]})
+                    want = {by_code.get(c) for c in q["expect"]}
+                    accepted = {o for o in (h.owner for h in hits) if o in want or ancestors[o] & want}
+                    r = rank_of(owners=[h.owner for h in hits], expect=accepted)
                     ranks.append(r)
                     if r is None or r > 10:
                         missed.append((q, hits[:3]))

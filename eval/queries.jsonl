@@ -38,3 +38,43 @@
 {"q": "burn out", "v": "cim10", "expect": ["Z73.0"]}
 {"q": "zona", "v": "cim10", "expect": ["B02", "B02.9"]}
 {"q": "varicelle", "v": "cim10", "expect": ["B01", "B01.9"]}
+{"q": "6a70.1", "v": "cim11", "expect": ["6A70.1"]}
+{"q": "6A701", "v": "cim11", "expect": ["6A70.1"]}
+{"q": "trouble de l'adaptation", "v": "cim11", "expect": ["6B43"]}
+{"q": "dépression moyenne", "v": "cim11", "expect": ["6A70.1", "6A71.1"]}
+{"q": "déprimé depuis des semaines, ne prend plus plaisir à rien", "v": "cim11", "expect": ["6A70", "6A71"]}
+{"q": "ne dort plus, parle très vite, dépense tout son argent", "v": "cim11", "expect": ["6A60", "6A61"]}
+{"q": "crises d'angoisse soudaines avec palpitations", "v": "cim11", "expect": ["6B01"]}
+{"q": "s'inquiète pour tout en permanence", "v": "cim11", "expect": ["6B00"]}
+{"q": "entend des voix, se croit persécuté", "v": "cim11", "expect": ["6A20", "6A24", "MB27.2", "MB26.0"]}
+{"q": "lave ses mains cent fois par jour", "v": "cim11", "expect": ["6B20"]}
+{"q": "cauchemars et flashbacks après un accident", "v": "cim11", "expect": ["6B40", "6B41"]}
+{"q": "se fait vomir après avoir trop mangé", "v": "cim11", "expect": ["6B81"]}
+{"q": "refuse de manger, très maigre, peur de grossir", "v": "cim11", "expect": ["6B80"]}
+{"q": "enfant agité qui n'arrive pas à se concentrer", "v": "cim11", "expect": ["6A05"]}
+{"q": "autisme", "v": "cim11", "expect": ["6A02"]}
+{"q": "sevrage alcoolique", "v": "cim11", "expect": ["6C40.4"]}
+{"q": "delirium tremens", "v": "cim11", "expect": ["6C40.4", "6C40.5"]}
+{"q": "maladie d'Alzheimer", "v": "cim11", "expect": ["8A20", "6D80"]}
+{"q": "tentative de suicide", "v": "cim11", "expect": ["MB23.R"]}
+{"q": "insomnie", "v": "cim11", "expect": ["7A00", "7A01", "7A0Z"]}
+{"q": "infarctus du myocarde", "v": "cim11", "expect": ["BA41"]}
+{"q": "douleur thoracique serrante à l'effort", "v": "cim11", "expect": ["BA40"]}
+{"q": "hypertension", "v": "cim11", "expect": ["BA00"]}
+{"q": "diabète de type 2", "v": "cim11", "expect": ["5A11"]}
+{"q": "pneumonie", "v": "cim11", "expect": ["CA40"]}
+{"q": "asthme", "v": "cim11", "expect": ["CA23"]}
+{"q": "migraine", "v": "cim11", "expect": ["8A80"]}
+{"q": "appendicite", "v": "cim11", "expect": ["DB10"]}
+{"q": "fracture du col du fémur", "v": "cim11", "expect": ["NC72.2"]}
+{"q": "covid", "v": "cim11", "expect": ["RA01"]}
+{"q": "grippe", "v": "cim11", "expect": ["1E30", "1E31", "1E32"]}
+{"q": "mal de dos en bas", "v": "cim11", "expect": ["ME84.2"]}
+{"q": "low back pain", "v": "cim11", "expect": ["ME84.2"]}
+{"q": "panic attacks", "v": "cim11", "expect": ["6B01"]}
+{"q": "heart attack", "v": "cim11", "expect": ["BA41"]}
+{"q": "burn out", "v": "cim11", "expect": ["QD85"]}
+{"q": "zona", "v": "cim11", "expect": ["1E91"]}
+{"q": "varicelle", "v": "cim11", "expect": ["1E90"]}
+{"q": "parkinson", "v": "cim11", "expect": ["8A00.0"]}
+{"q": "AVC ischémique", "v": "cim11", "expect": ["8B11"]}
