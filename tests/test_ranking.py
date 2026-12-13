@@ -126,3 +126,15 @@ def test_supplementary_chapters_are_demoted() -> None:
     q = unit(1, 0.15, 0, 0)  # nearest F32, then F32.1
     assert search(index=idx, qvec=q, query="", demote=0.0)[0].owner == "F32"
     assert search(index=idx, qvec=q, query="", demote=0.5)[0].owner == "F32.1"
+
+
+def test_asking_fewer_results_returns_a_prefix() -> None:
+    # F32 has the best raw cosine but is demoted below F32.1. The pool used to be cut
+    # at top_k by raw cosine, so top_k=1 kept only F32 and returned it, while top_k=4
+    # returned F32.1 first: the number of results asked changed the order.
+    idx = Index.build(vectors=VECTORS, rows=ROWS, codes=CODES, dim=DIM, supplementary={"F32"})
+    q = unit(1, 0.15, 0, 0)
+    full = [h.owner for h in search(index=idx, qvec=q, query="", demote=0.5, top_k=4)]
+    assert full[0] == "F32.1"
+    for k in (1, 2, 3):
+        assert [h.owner for h in search(index=idx, qvec=q, query="", demote=0.5, top_k=k)] == full[:k]

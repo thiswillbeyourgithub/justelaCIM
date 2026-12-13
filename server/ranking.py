@@ -11,7 +11,12 @@ One `Index` holds one classification (cim10 or cim11). A query goes through:
 2. Hamming pass on 1-bit vectors, keeping the `shortlist` closest rows;
 3. int8 rescoring of those rows (a real cosine, to about 1/127);
 4. max-pool per owner code: a code scores as well as its best row, so one
-   precise synonym among twenty is enough to raise it;
+   precise synonym among twenty is enough to raise it. The `POOL` best codes go on,
+   however few results were asked for: cutting at the asked count here, by raw
+   cosine, let steps 5 and 6 reorder only that many, so `n` changed the order
+   ("deprime": n=3 put 6A7Z first, n=20 put FA70.2 above it, as the X-chapter rows
+   that filled the n=3 pool were demoted afterwards). Asking for fewer results now
+   returns a prefix of asking for more;
 5. lexical candidates: BM25 over the WHOLE classification (not only the semantic
    candidates) adds its `lexical` best codes, their cosine computed on all their
    rows. Without this a one-word query fails on surface look-alikes: the encoder
@@ -58,8 +63,11 @@ from text import fold
 # Rows kept by the Hamming pass. 2000 of 300k is generous: the 1-bit pass only has
 # to keep the true best rows somewhere in the shortlist, the int8 pass orders them.
 SHORTLIST = 2000
-# Codes returned. The UI shows fewer; the rest serve "more results".
+# Codes returned by default. The UI asks for fewer.
 TOP_K = 50
+# Semantic candidates scored in steps 5 and 6, whatever top_k is (see step 4). Equal
+# to TOP_K so the eval (which asks for TOP_K) measures exactly what the UI ranks.
+POOL = 50
 # BM25 constants, the textbook values. Documents are whole codes (all their
 # titles, synonyms, definitions), so lengths vary a lot and b matters.
 BM25_K1 = 1.2
@@ -360,7 +368,7 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
     owners = index.row_owner[short[order]]
     _, first = np.unique(owners, return_index=True)
     first.sort()  # back to best-first order
-    best = first[:top_k]
+    best = first[:max(top_k, POOL)]
     cand_owner, cand_cos, cand_row = owners[best], cos[order[best]], short[order[best]]
 
     # Step 5: the best lexical codes the semantic pass missed, rescored on all their rows.
