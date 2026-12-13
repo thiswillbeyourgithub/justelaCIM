@@ -21,13 +21,19 @@ import hashlib
 import json
 import os
 import re
-import unicodedata
+import sys
 import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Iterable, Iterator
 
 ROOT = Path(__file__).resolve().parents[2]
+# `fold` is defined once, in the search service's `server/text.py`, because the
+# service container ships `server/` only; the build scripts reuse it from there so
+# the index and the queries are folded by the very same function.
+sys.path.insert(0, str(ROOT / "server"))
+from text import fold  # noqa: E402,F401  (re-exported for the build scripts)
+
 RAW = ROOT / "data" / "raw"
 WORK = ROOT / "dist" / "work"
 VECTORS = ROOT / "data" / "vectors"
@@ -37,26 +43,6 @@ DIST = ROOT / "dist"
 # and the API, so they are ASCII and lowercase on purpose.
 VERSIONS = ("cim10", "cim11")
 LANGS = ("fr", "en")
-
-
-def fold(text: str) -> str:
-    """Fold case and accents so that "sequelle" matches "Séquelle".
-
-    The same folding runs in the browser (`src/js/text.js`) and in the search
-    service, so a query and the indexed text are always compared in one form.
-
-    Parameters
-    ----------
-    text : str
-        Any text.
-
-    Returns
-    -------
-    str
-        Lowercase text without diacritics.
-    """
-    decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
 def squash_spaces(text: str) -> str:
