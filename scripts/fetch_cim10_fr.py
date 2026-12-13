@@ -27,17 +27,14 @@ Written by Claude Code (Opus 5.5).
 
 from __future__ import annotations
 
-import hashlib
 import sys
-import urllib.request
-import zipfile
 from pathlib import Path
 
 import click
 from loguru import logger
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib.common import RAW  # noqa: E402
+from lib.common import RAW, fetch_zip_members  # noqa: E402
 
 EDITION = "2025"
 URL = (
@@ -53,27 +50,12 @@ XML_OUT = OUT_DIR / "cim10fr_claml.xml"
 @click.option("--force", is_flag=True, help="Download again even if the XML is already there.")
 def main(*, force: bool) -> None:
     """Fetch the ClaML zip and extract its single XML file."""
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     if XML_OUT.exists() and not force:
         logger.info(f"{XML_OUT.name} already there, use --force to fetch it again")
         return
-
-    zip_path = OUT_DIR / URL.rsplit("/", 1)[1]
     logger.info(f"downloading CIM-10 FR {EDITION} from {URL}")
-    # A plain User-Agent: the ATIH server rejects the default Python one at times.
-    req = urllib.request.Request(URL, headers={"User-Agent": "justelaCIM-build"})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        zip_path.write_bytes(resp.read())
-    logger.info(f"sha256 {hashlib.sha256(zip_path.read_bytes()).hexdigest()}  {zip_path.name}")
-
-    with zipfile.ZipFile(zip_path) as zf:
-        xmls = [n for n in zf.namelist() if n.lower().endswith(".xml")]
-        if len(xmls) != 1:
-            raise SystemExit(f"expected one XML in the zip, found {xmls}")
-        # Read the member by name and write it ourselves rather than calling
-        # extractall, so a hostile path inside the zip cannot escape OUT_DIR.
-        XML_OUT.write_bytes(zf.read(xmls[0]))
-    logger.info(f"extracted {xmls[0]} -> {XML_OUT.relative_to(RAW.parent.parent)}")
+    sha = fetch_zip_members(url=URL, zip_path=OUT_DIR / URL.rsplit("/", 1)[1], members={".xml": XML_OUT})
+    logger.info(f"sha256 {sha}, extracted to {XML_OUT.relative_to(RAW.parent.parent)}")
 
 
 if __name__ == "__main__":

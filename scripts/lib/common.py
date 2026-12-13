@@ -17,10 +17,13 @@ Written by Claude Code (Opus 5.5).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import unicodedata
+import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -116,3 +119,45 @@ def load_dotenv(path: Path = ROOT / ".env") -> None:
             continue
         key, value = line.split("=", 1)
         os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+def fetch_zip_members(*, url: str, zip_path: Path, members: dict[str, Path]) -> str:
+    """Download a zip and extract chosen members to chosen paths.
+
+    Used for the ATIH ClaML and the WHO mapping tables, both published as zips.
+
+    Members are read by name and written by us, never with `extractall`, so a
+    hostile path inside the archive ("../../.bashrc") cannot escape the
+    destination.
+
+    Parameters
+    ----------
+    url : str
+        The zip to download.
+    zip_path : Path
+        Where to keep the zip (kept for the record, next to what it holds).
+    members : dict[str, Path]
+        Member name in the zip -> destination file. A name may also be a
+        suffix, e.g. ".xml" picks the one member ending in ".xml", for archives
+        whose member name changes with each edition.
+
+    Returns
+    -------
+    str
+        The sha256 of the zip, to log, so a silent republication under the same
+        URL shows up in the build log.
+    """
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    # A plain User-Agent: some servers (the ATIH's) reject Python's default one.
+    req = urllib.request.Request(url, headers={"User-Agent": "justelaCIM-build"})
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        zip_path.write_bytes(resp.read())
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        for wanted, dest in members.items():
+            found = [n for n in names if n == wanted] or [n for n in names if n.lower().endswith(wanted.lower())]
+            if len(found) != 1:
+                raise SystemExit(f"{zip_path.name}: expected one member matching {wanted!r}, found {found}")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(zf.read(found[0]))
+    return hashlib.sha256(zip_path.read_bytes()).hexdigest()
