@@ -149,7 +149,12 @@ def make_rows(records: list[dict]) -> Iterator[dict]:
 def main() -> None:
     """Build dist/work/rows_<v>.jsonl for both classifications."""
     for v in VERSIONS:
-        records = list(read_jsonl(WORK / f"{v}.jsonl"))
+        source = WORK / f"{v}.jsonl"
+        if not source.exists():
+            # Lets one classification move on while the other is still being fetched.
+            logger.warning(f"{v}: {source} missing (run normalize_{v}.py), skipped")
+            continue
+        records = list(read_jsonl(source))
         rows = [{"row": n, **r} for n, r in enumerate(make_rows(records))]
         counts: dict[str, int] = {}
         for r in rows:

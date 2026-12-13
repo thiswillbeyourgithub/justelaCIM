@@ -146,7 +146,13 @@ def main(*, onnx_embed_path: Path, model_dir: Path | None, weights: str, gpu: bo
 
     todo = {}
     for v in VERSIONS:
-        texts = [embed_text(r) for r in read_jsonl(WORK / f"rows_{v}.jsonl")]
+        rows_path = WORK / f"rows_{v}.jsonl"
+        if not rows_path.exists():
+            # Lets one classification be baked while the other is still being
+            # fetched; build_index.py refuses to run without both anyway.
+            logger.warning(f"{v}: {rows_path} missing (run rows.py), skipped")
+            continue
+        texts = [embed_text(r) for r in read_jsonl(rows_path)]
         digest = bake_digest(model=model, weights=weights or "default", prefix=prefix, texts=texts)
         meta_path = out_dir / f"{v}.json"
         if not force and meta_path.exists() and json.loads(meta_path.read_text())["digest"] == digest:
