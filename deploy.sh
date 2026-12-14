@@ -31,8 +31,10 @@ cd "${SELF:h}"
 #   DEPLOY_ALLOW_DIRTY  1 to deploy despite Syncthing conflict files
 #
 # Flags:
-#   --no-build   ship dist/www as it is instead of rebuilding it
-#   -h, --help   this help
+#   --no-build     ship dist/www as it is instead of rebuilding it
+#   --rebuild-web  also rebuild the `web` (Caddy) image with xcaddy; only needed
+#                  after a Caddy or caddy-ratelimit bump in docker/web.Dockerfile
+#   -h, --help     this help
 #
 # Written by Claude Code (Opus 5.5).
 
@@ -46,9 +48,11 @@ usage() {
 }
 
 build=1
+rebuild_web=0
 for arg in "$@"; do
   case "$arg" in
     --no-build) build=0 ;;
+    --rebuild-web) rebuild_web=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "deploy.sh: unexpected argument: $arg" >&2; usage >&2; exit 2 ;;
   esac
@@ -159,11 +163,32 @@ echo "\ndeploy: building the images and (re)starting the containers"
 # network is normally created by justelesRCP's deploy.sh; creating it here when
 # missing is harmless and lets this site deploy first (search then answers 503
 # until the encoder exists).
+#
+# Only `search` is rebuilt on every deploy. The `web` image is just Caddy plus the
+# caddy-ratelimit plugin (everything it serves is a bind mount), and building it
+# means xcaddy downloading a few hundred Go modules on the VPS, which is slow
+# (about 8 min) and fragile: a first deploy died on a transient
+#   reading https://sum.golang.org/tile/...: stream error: ...; INTERNAL_ERROR
+# So, like justelesRCP's deploy.sh, `web` is rebuilt only with --rebuild-web.
+# When its image is missing (first deploy), it is seeded from justelesrcp-web,
+# which docker/web.Dockerfile documents as the same recipe (same Caddy release,
+# same plugin commit), and built only if that image is missing too. `up
+# --no-build` then guarantees compose never starts an xcaddy build on its own.
+if (( rebuild_web )); then
+  web_image="sudo docker compose build --pull web"
+else
+  web_image="if sudo docker image inspect justelacim-web >/dev/null 2>&1; then :; \
+    elif sudo docker image inspect justelesrcp-web >/dev/null 2>&1; then \
+      echo 'deploy: seeding the web image from justelesrcp-web (same Caddy and plugin)' && \
+      sudo docker tag justelesrcp-web justelacim-web; \
+    else sudo docker compose build --pull web; fi"
+fi
 remote "cd ~/${REMOTE_DIR}/docker && \
   { [ -f .env ] || { cp env.example .env && echo 'deploy: created docker/.env from env.example; edit it on the VPS (ANALYTICS_URL, APP_UID).'; }; } && \
   { sudo docker network inspect justeles-embed >/dev/null 2>&1 || sudo docker network create justeles-embed; } && \
-  sudo docker compose build --pull && \
-  sudo docker compose up -d --force-recreate"
+  { ${web_image}; } && \
+  sudo docker compose build --pull search && \
+  sudo docker compose up -d --force-recreate --no-build"
 
 # The search container loads a 375 MB index before it answers (start_period 60s
 # in the compose healthcheck), so wait for both to report healthy, up to 2 min.

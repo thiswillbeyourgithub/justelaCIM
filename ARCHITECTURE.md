@@ -39,7 +39,7 @@ Sizes at version 0.1.0: CIM-10 has 13044 records and 51204 rows, CIM-11 has 3721
 | `ARCHITECTURE.md` | This file. |
 | `CLAUDE.md` | Conventions for coding agents: versioning, i18n, tests, what to run after a UI change. |
 | `LICENSE` | AGPL v3. |
-| `deploy.sh` | zsh deploy to the VPS: refuses a dirty tree, rebuilds `dist/www`, rsyncs, restarts the containers, waits for healthchecks, compares public hashes, runs two searches. |
+| `deploy.sh` | zsh deploy to the VPS: refuses a dirty tree, rebuilds `dist/www`, rsyncs, rebuilds the `search` image (the `web` one only with `--rebuild-web`, seeded from `justelesrcp-web` on a first deploy), restarts the containers, waits for healthchecks, compares public hashes, runs two searches. |
 | `.gitignore` | `data/raw/`, `data/vectors/`, `dist/`, `docker/.env`, `/.env`. |
 | `.githooks/pre-push` | Refuses to push anything but `main` to `main`, then runs `check_js.py`, the node tests and pytest. Enabled per clone with `git config core.hooksPath .githooks`. |
 | `.github/dependabot.yml` | Weekly updates of the Docker base images. |

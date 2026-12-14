@@ -81,9 +81,10 @@ The VPS runs two hardened containers from `docker/` (non-root, read-only, `cap_d
 ```sh
 VPS_USERNAME=... VPS_IP=... VPS_PORT=... ./deploy.sh            # rebuilds dist/www first
 VPS_USERNAME=... VPS_IP=... VPS_PORT=... ./deploy.sh --no-build
+VPS_USERNAME=... VPS_IP=... VPS_PORT=... ./deploy.sh --rebuild-web   # after a Caddy or plugin bump
 ```
 
-`deploy.sh` refuses a dirty tree or Syncthing conflict files. It rsyncs `docker/`, `server/`, `dist/index/` and `dist/www/` to `~/docker/justelacim`, creates `docker/.env` from `env.example` and the `justeles-embed` network when they are missing, rebuilds and restarts the containers, waits for both healthchecks, then compares the public files with the local ones and runs two searches. Every setting is documented in [`docker/env.example`](docker/env.example).
+`deploy.sh` refuses a dirty tree or Syncthing conflict files. It rsyncs `docker/`, `server/`, `dist/index/` and `dist/www/` to `~/docker/justelacim`, creates `docker/.env` from `env.example` and the `justeles-embed` network when they are missing, rebuilds the `search` image and restarts the containers, waits for both healthchecks, then compares the public files with the local ones and runs two searches. The `web` image (Caddy with the caddy-ratelimit plugin, compiled by xcaddy) is not rebuilt on an ordinary deploy, because that compile takes minutes on the VPS and can fail on a network hiccup: the first deploy reuses `justelesrcp-web`, built from the same recipe, and `--rebuild-web` forces a rebuild. Every setting is documented in [`docker/env.example`](docker/env.example).
 
 ## Tests
 

@@ -14,7 +14,9 @@
 # Nothing is COPYed from the build context (the Caddyfile, the entrypoint and the
 # site are bind mounts, see docker-compose.yml), so a deploy never needs a new
 # image: only a Caddy or plugin bump does. Both are pinned so a rebuild is
-# reproducible.
+# reproducible. deploy.sh therefore skips this build unless --rebuild-web is
+# given, and on a first deploy tags justelesrcp-web as justelacim-web instead:
+# keep the two pins equal to justelesRCP's so that shortcut stays exact.
 ARG CADDY_VERSION=2.11.9
 
 FROM caddy:${CADDY_VERSION}-builder-alpine AS builder

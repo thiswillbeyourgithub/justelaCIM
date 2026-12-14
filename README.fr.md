@@ -81,9 +81,10 @@ Le VPS fait tourner deux conteneurs durcis définis dans `docker/` (non root, le
 ```sh
 VPS_USERNAME=... VPS_IP=... VPS_PORT=... ./deploy.sh            # reconstruit d'abord dist/www
 VPS_USERNAME=... VPS_IP=... VPS_PORT=... ./deploy.sh --no-build
+VPS_USERNAME=... VPS_IP=... VPS_PORT=... ./deploy.sh --rebuild-web   # après une mise à jour de Caddy ou du plugin
 ```
 
-`deploy.sh` refuse un dépôt modifié ou des fichiers de conflit Syncthing. Il envoie par rsync `docker/`, `server/`, `dist/index/` et `dist/www/` dans `~/docker/justelacim`, crée `docker/.env` depuis `env.example` et le réseau `justeles-embed` s'ils manquent, reconstruit et relance les conteneurs, attend les deux healthchecks, puis compare les fichiers publics aux fichiers locaux et lance deux recherches. Chaque réglage est documenté dans [`docker/env.example`](docker/env.example).
+`deploy.sh` refuse un dépôt modifié ou des fichiers de conflit Syncthing. Il envoie par rsync `docker/`, `server/`, `dist/index/` et `dist/www/` dans `~/docker/justelacim`, crée `docker/.env` depuis `env.example` et le réseau `justeles-embed` s'ils manquent, reconstruit l'image `search` et relance les conteneurs, attend les deux healthchecks, puis compare les fichiers publics aux fichiers locaux et lance deux recherches. L'image `web` (Caddy avec le plugin caddy-ratelimit, compilé par xcaddy) n'est pas reconstruite lors d'un déploiement ordinaire, car cette compilation prend plusieurs minutes sur le VPS et peut échouer sur un simple aléa réseau : le premier déploiement réutilise `justelesrcp-web`, construite avec la même recette, et `--rebuild-web` force la reconstruction. Chaque réglage est documenté dans [`docker/env.example`](docker/env.example).
 
 ## Tests
 
