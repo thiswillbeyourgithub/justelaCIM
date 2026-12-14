@@ -128,8 +128,8 @@ Chaque fichier est décrit dans [ARCHITECTURE.md](ARCHITECTURE.md) (en anglais),
 
 ## Crédits
 
-- CIM-11 MMS et CIM-10 2019 : Organisation mondiale de la santé, via l'API ICD de l'OMS. La CIM-11 est sous licence CC BY-ND 3.0 IGO et affichée sans modification. <!-- TODO: confirm the WHO attribution wording. -->
-- CIM-10 FR à usage PMSI : Agence technique de l'information sur l'hospitalisation (ATIH). <!-- TODO: confirm the ATIH reuse terms. -->
+- CIM-11 MMS et CIM-10 2019 : Organisation mondiale de la santé, via l'API ICD de l'OMS. La CIM-11 est sous licence CC BY-ND 3.0 IGO et affichée sans modification.
+- CIM-10 FR à usage PMSI : Agence technique de l'information sur l'hospitalisation (ATIH).
 - L'encodeur : [jina-embeddings-v5-text-small-retrieval](https://huggingface.co/jinaai/jina-embeddings-v5-text-small-retrieval), servi par justelesRCP.
 - La police : [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (Braille Institute, SIL OFL 1.1).
 - [eruda](https://github.com/liriliri/eruda) (MIT), pour `?debug=1`.

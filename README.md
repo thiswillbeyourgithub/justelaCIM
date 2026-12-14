@@ -128,8 +128,8 @@ Every file is described in [ARCHITECTURE.md](ARCHITECTURE.md), and the decisions
 
 ## Credits
 
-- ICD-11 MMS and ICD-10 2019: World Health Organization, through the WHO ICD API. ICD-11 is licensed CC BY-ND 3.0 IGO and is shown unchanged. <!-- TODO: confirm the WHO attribution wording. -->
-- CIM-10 FR à usage PMSI: Agence technique de l'information sur l'hospitalisation (ATIH). <!-- TODO: confirm the ATIH reuse terms. -->
+- ICD-11 MMS and ICD-10 2019: World Health Organization, through the WHO ICD API. ICD-11 is licensed CC BY-ND 3.0 IGO and is shown unchanged.
+- CIM-10 FR à usage PMSI: Agence technique de l'information sur l'hospitalisation (ATIH).
 - The encoder: [jina-embeddings-v5-text-small-retrieval](https://huggingface.co/jinaai/jina-embeddings-v5-text-small-retrieval), run by justelesRCP.
 - The font: [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (Braille Institute, SIL OFL 1.1).
 - [eruda](https://github.com/liriliri/eruda) (MIT), for `?debug=1`.
