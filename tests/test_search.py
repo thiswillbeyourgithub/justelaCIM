@@ -39,6 +39,8 @@ RECORDS = {"V": {"code": "V", "slug": "V", "kind": "chapter", "title": {"fr": "T
                  "path": []},
            "F32": {"code": "F32", "slug": "F32", "kind": "category", "title": {"fr": "Épisodes dépressifs", "en": "Depressive episode"},
                    "path": ["V"]},
+           "F43": {"code": "F43", "slug": "F43", "kind": "category", "title": {"fr": "Réaction à un facteur de stress", "en": "Reaction to stress"},
+                   "path": ["V"]},
            "F43.2": {"code": "F43.2", "slug": "F43.2", "kind": "category", "title": {"fr": "Troubles de l'adaptation", "en": "Adjustment disorders"},
                      "path": ["V", "F43"]}}
 
@@ -75,6 +77,15 @@ def test_semantic_query_reports_the_matching_exclusion_row(index_dir: Path) -> N
     assert top["match"]["via_title"]["en"] == "Depressive episode"
     assert top["title"]["fr"] == "Troubles de l'adaptation"
     assert top["chapter"] == {"code": "V", "title": {"fr": "Troubles mentaux", "en": "Mental disorders"}}
+
+
+def test_group_is_the_top_category_above_the_result(index_dir: Path) -> None:
+    """The page nests results under `group`: F43.2 under F43, and F32 (no category above) under itself."""
+    svc = search.Service(index_dir=index_dir, embed=FakeEmbed(unit(2)))
+    groups = {r["code"]: r["group"] for r in svc.query(q="réaction brève", v="cim10", n=5)["results"]}
+    assert groups["F43.2"] == {"key": "F43", "code": "F43", "slug": "F43",
+                               "title": {"fr": "Réaction à un facteur de stress", "en": "Reaction to stress"}}
+    assert groups["F32"]["key"] == "F32"
 
 
 def test_bare_code_skips_the_encoder(index_dir: Path) -> None:

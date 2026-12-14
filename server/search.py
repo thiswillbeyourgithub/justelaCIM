@@ -18,6 +18,7 @@ Routes (all GET):
         {"key": "F43.2", "code": "F43.2", "slug": "F43.2", "kind": "category", "path": ["V", "F40-F48", "F43"],
          "title": {"fr": "Troubles de l'adaptation", "en": "Adjustment disorders"},
          "chapter": {"code": "V", "title": {"fr": "Troubles mentaux et du comportement", "en": "..."}},
+         "group": {"key": "F43", "code": "F43", "slug": "F43", "title": {"fr": "...", "en": "..."}},
          "score": 1.08, "cosine": 0.83, "bm25": 1.0, "exact": false,
          "match": {"text": "trouble (de) : adaptation", "kind": "exclusion", "lang": "fr",
                    "via": "F32", "via_code": "F32", "via_slug": "F32",
@@ -29,6 +30,9 @@ Routes (all GET):
   first one's code and title for display (null when the result is a chapter).
   `slug` names the code's page (/cim10/<slug>): the code, or for a codeless
   CIM-11 block or window its WHO id (see `slug` in scripts/lib/common.py).
+  `group` is the top category above the result (F43 for F43.2, 6A70 for
+  6A70.1, F43 for F43.20 too), or the result itself when no category is above
+  it (F43, a block, a chapter): the page nests results under it.
 - `/api/search.md?...`: the same results as Markdown, for agents.
 - `/api/health`: what is loaded.
 
@@ -194,8 +198,13 @@ def describe(*, hit: dict, meta: dict) -> dict:
                  "via_title": via_rec["title"] if via_rec else None}
     top = meta["records"].get(rec["path"][0]) if rec["path"] else None
     chapter = {"code": top["code"], "title": top["title"]} if top else None
+    # The path runs root first, so its first category is the top one (F43 for
+    # F43.20, not F43.2); the chapters and blocks before it are skipped.
+    group_key = next((k for k in rec["path"] if meta["records"].get(k, {}).get("kind") == "category"), hit["owner"])
+    grec = meta["records"][group_key]
+    group = {"key": group_key, "code": grec["code"], "slug": grec["slug"], "title": grec["title"]}
     return {"key": hit["owner"], "code": rec["code"], "slug": rec["slug"], "kind": rec["kind"], "path": rec["path"],
-            "title": rec["title"], "chapter": chapter, "score": round(hit["score"], 4), "cosine": round(hit["cosine"], 4),
+            "title": rec["title"], "chapter": chapter, "group": group, "score": round(hit["score"], 4), "cosine": round(hit["cosine"], 4),
             "bm25": round(hit["bm25"], 4), "exact": hit["exact"], "match": match}
 
 
