@@ -1,14 +1,15 @@
 #!/usr/bin/env zsh
-# Start the WHO ICD-API container locally, for scripts/fetch_icd11.py to read
-# ICD-11 MMS (titles, definitions, index terms, inclusions, exclusions, postcoordination)
-# in French and English without an account or a rate limit.
+# Start the WHO ICD-API container locally, for `scripts/fetch_who.py icd11 --local`
+# to read ICD-11 MMS (titles, definitions, index terms, inclusions, exclusions,
+# postcoordination) in French and English without an account or a rate limit.
 #
-# Why a local container rather than the public API: the public API needs OAuth
-# credentials and is rate limited, and fetch_icd11.py walks every entity of the
-# linearization (tens of thousands of requests). The container serves the same API.
+# This is the optional path: by default fetch_who.py uses the online WHO API with
+# the ICD_CLIENT_ID / ICD_CLIENT_SECRET of the root .env. The container is useful
+# when the online API is down or slow, since the walk visits every entity of the
+# linearization (tens of thousands of requests). It serves the same API.
 #
 # Facts that matter (https://icd.who.int/docs/icd-api/ICDAPI-DockerContainer/):
-# - it serves ICD-11 only. ICD-10 comes from the ATIH ClaML instead (fetch_cim10.py);
+# - it serves ICD-11 only. ICD-10 comes from the ATIH ClaML instead (fetch_cim10_fr.py);
 # - `include` picks release and languages. French is only shipped in the
 #   `en-es-fr` bundle, so Spanish comes along and is simply not read;
 # - it needs internet on its first start (it downloads the release), not afterwards;

@@ -1,6 +1,6 @@
 # justelaCIM: design plan
 
-Status: **plan, awaiting validation**. Written with Claude Code (Opus 5.5) from a Q&A session with the author on 2026-12-12. Nothing below is implemented yet.
+Status: **implemented** (version 0.1.0, 2026-12-14). Written with Claude Code (Opus 5.5) from a Q&A session with the author on 2026-12-12, then kept as the record of why things are the way they are. The map of the files is in `ARCHITECTURE.md`; where this plan and the code disagree, the code and ARCHITECTURE.md win.
 
 ## What it is
 
@@ -59,7 +59,9 @@ scripts/normalize_cim10.py  -> dist/work/cim10.jsonl   one record per code, FR+E
 scripts/normalize_cim11.py  -> dist/work/cim11.jsonl   one record per entity, FR+EN merged
 scripts/rows.py             -> dist/work/rows_{cim10,cim11}.jsonl   one record per embeddable row
 scripts/embed.py            -> data/vectors/bakes_ignore_backups/<bake>/            imports ../justelesRCP/src/onnx_embed.py
-scripts/build_index.py      -> dist/index/ (service) + dist/www/ (static site, one page per code)
+scripts/normalize_maps.py   -> dist/work/maps.json   WHO 10<->11 mappings, targets checked
+scripts/build_index.py      -> dist/index/ (service) + dist/work/neighbours.json
+scripts/build_site.py       -> dist/www/ (static site, one page per code)
 ```
 
 All are PEP 723 scripts run with `uv run`. Each step is content-hash gated (as in justelesdocs), so re-running with nothing changed is cheap. `data/raw/` and `data/vectors/` are gitignored downloads and bakes (the bakes in a `bakes_ignore_backups/` subfolder, out of the backups); `dist/` holds everything derived.
@@ -113,7 +115,7 @@ The question is never logged and never sent to analytics. Rate limited per IP at
 
 ## Site
 
-Static, vanilla JS ES modules, no build step for the front. `build_index.py` writes:
+Static, vanilla JS ES modules, no build step for the front. `build_site.py` writes:
 
 - `/` landing (search, favourites, examples, history, chapters of the selected version);
 - `/cim10/<code>` and `/cim11/<code>`: one static page per code (title FR/EN, path, children, inclusions, exclusions with links, definition, PMSI pills, postcoordination axes, WHO mapping, semantic neighbours, copy and star buttons) and its Markdown twin;
