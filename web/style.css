@@ -1,6 +1,7 @@
 /* justelaCIM: one stylesheet, no framework, no third-party origin.
  *
- * Tokens: the house palette (purple #8a5cf0), light in :root, dark redefines ONLY
+ * Tokens: the house palette (purple #8a5cf0, the same violet in both themes: a paler
+ * one reads as pink at night), light in :root, dark redefines ONLY
  * the tokens, never a rule, under both triggers (the OS preference unless the reader
  * forced light, or the reader's explicit dark choice; theme.js sets data-theme).
  *
@@ -35,8 +36,7 @@
   --danger: #b42318; --danger-bg: #fef3f2;
   /* Dark values written once, remapped by the two triggers below (a @media query and
      an attribute selector cannot share one block in plain CSS). */
-  --d-bg: #14161a; --d-fg: #e7e9ee; --d-muted: #9aa2b1; --d-card: #1c1f26; --d-accent: #b48bff; --d-line: #2a2e37;
-  --d-accent-rgb: 180 139 255;
+  --d-bg: #14161a; --d-fg: #e7e9ee; --d-muted: #9aa2b1; --d-card: #1c1f26; --d-line: #2a2e37;
   --d-danger: #ffb4ab; --d-danger-bg: #3b1714;
   --radius: 8px;
   --maxw: 60rem;
@@ -45,14 +45,14 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: var(--d-bg); --fg: var(--d-fg); --muted: var(--d-muted); --card: var(--d-card);
-    --accent: var(--d-accent); --accent-rgb: var(--d-accent-rgb); --line: var(--d-line);
+    --line: var(--d-line);
     --danger: var(--d-danger); --danger-bg: var(--d-danger-bg);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: var(--d-bg); --fg: var(--d-fg); --muted: var(--d-muted); --card: var(--d-card);
-  --accent: var(--d-accent); --accent-rgb: var(--d-accent-rgb); --line: var(--d-line);
+  --line: var(--d-line);
   --danger: var(--d-danger); --danger-bg: var(--d-danger-bg);
 }
 
