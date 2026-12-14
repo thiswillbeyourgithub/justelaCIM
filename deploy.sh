@@ -158,8 +158,8 @@ sync dist/index dist/index
 sync dist/www dist/www
 
 echo "\ndeploy: building the images and (re)starting the containers"
-# First deploy: docker/.env from the template (every key has a sane default, and
-# analytics stays off until ANALYTICS_URL is filled in on the VPS). The shared
+# First deploy: docker/.env from the template (every key has a sane default,
+# analytics included: the template names the shared umami instance). The shared
 # network is normally created by justelesRCP's deploy.sh; creating it here when
 # missing is harmless and lets this site deploy first (search then answers 503
 # until the encoder exists).
@@ -184,7 +184,7 @@ else
     else sudo docker compose build --pull web; fi"
 fi
 remote "cd ~/${REMOTE_DIR}/docker && \
-  { [ -f .env ] || { cp env.example .env && echo 'deploy: created docker/.env from env.example; edit it on the VPS (ANALYTICS_URL, APP_UID).'; }; } && \
+  { [ -f .env ] || { cp env.example .env && echo 'deploy: created docker/.env from env.example; check APP_UID and APP_GID match the VPS user.'; }; } && \
   { sudo docker network inspect justeles-embed >/dev/null 2>&1 || sudo docker network create justeles-embed; } && \
   { ${web_image}; } && \
   sudo docker compose build --pull search && \
