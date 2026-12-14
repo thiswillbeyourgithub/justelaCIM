@@ -9,7 +9,7 @@
 #
 # The service is stdlib HTTP, so the healthcheck in docker-compose.yml uses
 # python's urllib rather than adding curl or wget to the image.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 COPY requirements-search.txt /tmp/requirements-search.txt
 RUN pip install --no-cache-dir -r /tmp/requirements-search.txt
