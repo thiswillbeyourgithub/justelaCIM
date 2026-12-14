@@ -41,11 +41,15 @@ def headless_shell() -> str | None:
     return str(found[-1]) if found else None
 
 
+# Every string handed to page.evaluate / wait_for_function is a function
+# ("() => ..."): Playwright runs a bare expression through eval(), which the
+# site's CSP (script-src 'self', no 'unsafe-eval') refuses once served the
+# production way by scripts/dev_server.py.
 def auto_started(*, page: Page, url: str) -> bool:
     """Open `url` in a fresh state and say whether the tour came up by itself."""
     page.goto(url)
     page.wait_for_timeout(600)
-    return page.evaluate("Boolean(document.getElementById('tour-root') && !document.getElementById('tour-root').hidden)")
+    return page.evaluate("() => Boolean(document.getElementById('tour-root') && !document.getElementById('tour-root').hidden)")
 
 
 def walk(*, page: Page, base: str) -> list[str]:
@@ -67,7 +71,7 @@ def walk(*, page: Page, base: str) -> list[str]:
         if nxt.is_disabled():
             # The hands-on step: Next stays grey until the real click, which advances.
             page.click(TAP)
-            page.wait_for_function(f"document.querySelector('#tour-root .tour-step').textContent.replace(/ /g, '') !== '{n}/{total}'", timeout=5000)
+            page.wait_for_function(f"() => document.querySelector('#tour-root .tour-step').textContent.replace(/ /g, '') !== '{n}/{total}'", timeout=5000)
             if "v=cim10" not in page.url:
                 problems.append(f"step {n}: clicking CIM-10 did not switch the search: {page.url}")
             continue
