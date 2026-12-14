@@ -55,7 +55,7 @@ uv run scripts/dev_server.py                                                    
 
 ## Usage
 
-- **Search**: type a description in French or English, pick ICD-11 or ICD-10 (ICD-10 by default in French, ICD-11 in English; a search link always names its classification). A code (`F32.1`, `f321`, `6A70`) jumps to that code first. Each result says which text it matched on ("matched on synonym or inclusion: Déprimé SAI"). An exclusion leads to the code it points to, shown as "to tell apart from".
+- **Search**: type a description in French or English, pick ICD-11 or ICD-10 (ICD-10 by default in French, ICD-11 in English; a search link always names its classification). A code (`F32.1`, `f321`, `6A70`) jumps to that code first. Each result says which text it matched on ("matched on synonym or inclusion: Déprimé SAI"). An exclusion leads to the code it points to, shown as "to tell apart from". Results are grouped under their category by default (F41.0 and F41.2 under F41, categories ranked by their best result, codes inside in classification order); untick "Group by category" for the flat ranking, the choice is remembered.
 - **Browse**: `/cim10/` and `/cim11/` list the chapters, and each code page shows its subtree. The tree is plain HTML, so it works without JS.
 - **Code pages**: copy the code in one click, star it (favourites stay in your browser), follow the WHO mapping to the other version, or look at the similar codes, which are labelled as suggestions.
 - **Landing page**: favourites, recent searches, example queries and the chapter grid.
@@ -68,7 +68,7 @@ uv run scripts/dev_server.py                                                    
 Kept identical to the About page (`web/_about.html`):
 
 - The text you search is sent to the server, which turns it into a vector and compares it with the codes. It is neither stored nor logged: the Caddy access log drops the `q` parameter, and the search service never logs queries.
-- Favourites, search history, theme and language stay in your browser (localStorage) and are never sent.
+- Favourites, search history, the grouping choice, theme and language stay in your browser (localStorage) and are never sent.
 - Cookieless audience measurement by a self-hosted umami instance (page views and a few clicks, never the text of your searches). It is disabled when `ANALYTICS_URL` is empty.
 
 ## Deploy

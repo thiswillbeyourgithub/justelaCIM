@@ -14,6 +14,13 @@
 // one per key. Answers: 503 means the shared encoder is busy, retried once after its
 // Retry-After; anything else that is not 200 shows a plain "unavailable" line.
 //
+// Results are nested by default: each one sits under its group, the top category
+// above it (server/search.py `group`: F43 for F43.2 and F43.20), groups ranked by
+// their best result and members in code order (F43.0, F43.2), as the classification
+// lists them; a group whose own code did not come up gets a plain heading. The
+// "Group by category" box switches back to the flat ranking; the choice is kept
+// (store.js cim_grouped), and redraws the answer on screen without a new request.
+//
 // Every result explains itself under its title: "exact code", or the row that
 // matched when it is not the title (a synonym, a definition), or for an exclusion
 // redirection "to tell apart from F32 ..." with a link to the code that excludes it.
@@ -28,7 +35,7 @@
 
 import { biNode, el, lang, onLang, t, tNode } from "./i18n.js";
 import { paintStars } from "./page-actions.js";
-import { clearHistory, favourites, history, pushHistory } from "./store.js";
+import { clearHistory, favourites, history, load, pushHistory, save } from "./store.js";
 
 export const VERSIONS = ["cim11", "cim10"];
 /** The classification of the API and of an English visitor; see defaultV. */
@@ -68,6 +75,29 @@ export function stateUrl({ q, v }, keep = "", fallback = DEFAULT_V) {
 export function retryAfter(header) {
   const n = parseInt(header, 10);
   return Number.isFinite(n) ? Math.min(30, Math.max(1, n)) : 3;
+}
+
+/**
+ * Results nested under their group (the API's `group`, the top category above a
+ * result). Results arrive best first, so groups keep the order of their first
+ * result, which is their best score; members are put in code order, as the
+ * classification lists them, codeless ones (CIM-11 blocks) last. The group's own
+ * result, when it came up, is the head; otherwise head is null.
+ *   groupResults([F43.2, F32, F43.0])  (each with its group)
+ *   == [{group: F43, head: null, members: [F43.0, F43.2]}, {group: F32, head: F32, members: []}]
+ */
+export function groupResults(results) {
+  const groups = new Map();
+  for (const r of results) {
+    const g = r.group || r; // an answer without groups: every result stands alone
+    if (!groups.has(g.key)) groups.set(g.key, { group: g, head: null, members: [] });
+    const entry = groups.get(g.key);
+    if (r.key === g.key) entry.head = r;
+    else entry.members.push(r);
+  }
+  const byCode = (a, b) => (!a.code - !b.code) || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
+  for (const entry of groups.values()) entry.members.sort(byCode);
+  return [...groups.values()];
 }
 
 /** URL of a code page. */
@@ -113,16 +143,44 @@ function why(v, r) {
   return line;
 }
 
-function resultItem(v, r) {
+/** The grey chapter line under a result, or null for a chapter. */
+function pathLine(chapter) {
+  if (!chapter) return null;
+  const path = el("span", "path");
+  path.append(`${chapter.code || ""} `.trimStart());
+  path.append(biNode(chapter.title));
+  return path;
+}
+
+/** A code with its star: the start of every result row and group heading. */
+function codeItem(v, { key, slug, code, title }) {
   const li = el("li");
-  li.append(codeLink(v, r.slug, r.code, r.title), " ", starButton({ v, key: r.key, slug: r.slug, code: r.code }));
+  li.append(codeLink(v, slug, code, title), " ", starButton({ v, key, slug, code }));
+  return li;
+}
+
+/** A result; `path` false leaves out the chapter line (a group member, under its head). */
+function resultItem(v, r, { path = true } = {}) {
+  const li = codeItem(v, r);
   const w = why(v, r);
   if (w) li.append(w);
-  if (r.chapter) {
-    const path = el("span", "path");
-    path.append(`${r.chapter.code || ""} `.trimStart());
-    path.append(biNode(r.chapter.title));
-    li.append(path);
+  const p = path && pathLine(r.chapter);
+  if (p) li.append(p);
+  return li;
+}
+
+/** A group: its head (the result, or a plain heading) then its members, indented. */
+function groupItem(v, { group, head, members }) {
+  const li = head ? resultItem(v, head) : codeItem(v, group);
+  if (!head) {
+    li.classList.add("ghead"); // greyed: a heading only, its own code did not come up
+    const p = pathLine(members[0].chapter); // members share the head's chapter
+    if (p) li.append(p);
+  }
+  if (members.length) {
+    const sub = el("ol", "sub");
+    sub.append(...members.map((r) => resultItem(v, r, { path: false })));
+    li.append(sub);
   }
   return li;
 }
@@ -159,16 +217,25 @@ export function initSearch() {
   const list = document.getElementById("results");
   const favSec = document.getElementById("favourites");
   const histSec = document.getElementById("history");
+  const groupBox = document.getElementById("grouped");
 
   let timer = 0;
   let controller = null;
   let shown = ""; // "v|q" of the results on screen, so a repeated query is not re-sent
+  let answer = { v: "", results: [] }; // the results on screen, redrawn when the grouping changes
 
   const currentV = () => form.querySelector('input[name="v"]:checked')?.value || defaultV(lang());
   const setV = (v) => { const r = form.querySelector(`input[name="v"][value="${v}"]`); if (r) r.checked = true; };
 
   function setStatus(key, vars) {
     status.replaceChildren(key ? tNode(key, vars) : "");
+  }
+
+  function renderResults() {
+    const { v, results } = answer;
+    const items = groupBox.checked ? groupResults(results).map((g) => groupItem(v, g)) : results.map((r) => resultItem(v, r));
+    list.replaceChildren(...items);
+    paintStars(list);
   }
 
   function renderLists() {
@@ -186,7 +253,8 @@ export function initSearch() {
     clearTimeout(timer);
     if (!q) {
       shown = "";
-      list.replaceChildren();
+      answer = { v, results: [] };
+      renderResults();
       setStatus(null);
       return;
     }
@@ -213,8 +281,8 @@ export function initSearch() {
     const data = await res.json();
     shown = `${v}|${q}`;
     const results = data.results || [];
-    list.replaceChildren(...results.map((r) => resultItem(v, r)));
-    paintStars(list);
+    answer = { v, results };
+    renderResults();
     setStatus(results.length ? "n_results" : "no_results", { n: results.length });
     window.trackEvent?.("search", { v, n: results.length });
   }
@@ -238,6 +306,11 @@ export function initSearch() {
   });
   form.addEventListener("change", (ev) => {
     if (ev.target.name === "v") go({ q: input.value.trim(), v: currentV() });
+  });
+  groupBox.checked = load("cim_grouped", true);
+  groupBox.addEventListener("change", () => {
+    save("cim_grouped", groupBox.checked);
+    renderResults();
   });
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();

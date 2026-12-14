@@ -3,6 +3,7 @@
 // Keys (all prefixed cim_): theme and lang are handled by theme.js; here:
 //   cim_favs     [{v, key, slug, code, title: {fr, en}}], newest first, at most MAX_FAVS
 //   cim_history  [{q, v}], newest first, deduplicated, at most MAX_HISTORY
+//   cim_grouped  boolean, landing results nested by category (search.js), default true
 //   cim_seen_version, cim_tour_seen, cim_shortcuts, cim_dev_dismissed: small flags
 // Storage may throw (private mode, quota): reads then fall back and writes are lost,
 // the site keeps working. A "cim:store" event on document announces a change, so the

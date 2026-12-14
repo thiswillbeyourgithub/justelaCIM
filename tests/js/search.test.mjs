@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { codeUrl, DEFAULT_V, defaultV, readState, retryAfter, stateUrl } from "../../web/js/search.js";
+import { codeUrl, DEFAULT_V, defaultV, groupResults, readState, retryAfter, stateUrl } from "../../web/js/search.js";
 
 test("defaultV: CIM-10 in French, CIM-11 otherwise", () => {
   assert.equal(defaultV("fr"), "cim10");
@@ -51,4 +51,20 @@ test("codeUrl: slugs are encoded but keep their slashes", () => {
   assert.equal(codeUrl("cim10", "F32.1"), "/cim10/F32.1");
   assert.equal(codeUrl("cim11", "1A00/2"), "/cim11/1A00/2");
   assert.equal(codeUrl("cim11", "a b"), "/cim11/a%20b");
+});
+
+test("groupResults: groups by best result, members in code order, the group's own result as head", () => {
+  const F43 = { key: "F43", code: "F43" };
+  const F32 = { key: "F32", code: "F32" };
+  const r = (key, group) => ({ key, code: key, group });
+  const results = [r("F43.2", F43), r("F32", F32), r("F43.0", F43), r("F32.5", F32), r("F32.10", F32)];
+  const keys = groupResults(results).map((g) => [g.group.key, g.head?.key ?? null, g.members.map((m) => m.key)]);
+  assert.deepEqual(keys, [
+    ["F43", null, ["F43.0", "F43.2"]],
+    ["F32", "F32", ["F32.10", "F32.5"]],
+  ]);
+  // codeless members (CIM-11 blocks) go last, and an answer without groups stays flat
+  const B = { key: "B", code: "6A70" };
+  assert.deepEqual(groupResults([{ key: "x", code: "", group: B }, r("6A70.1", B)])[0].members.map((m) => m.key), ["6A70.1", "x"]);
+  assert.deepEqual(groupResults([{ key: "a", code: "A" }, { key: "b", code: "B" }]).map((g) => g.head.key), ["a", "b"]);
 });

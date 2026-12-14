@@ -163,6 +163,11 @@ ul.plain li { margin: .3rem 0; }
 .results .why { display: block; font-size: .86rem; color: var(--muted); }
 .results .path { display: block; font-size: .8rem; color: var(--muted); }
 .results .exact { font-weight: 700; color: var(--accent); }
+/* Grouped results: members indented under their category, a thin line tying them to it. */
+.results .sub { list-style: none; margin: .3rem 0 0; padding-left: 1rem; border-left: 2px solid var(--line); }
+.results .sub li { margin: .35rem 0; }
+.results .ghead > .ref { color: var(--muted); }
+.grouptoggle { display: block; margin-top: .5rem; font-size: .9rem; color: var(--muted); cursor: pointer; }
 
 .grids { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }
 ul.chapters { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
