@@ -4,3 +4,8 @@ updates:
     directory: /docker
     schedule:
       interval: weekly
+  # The search service's numpy and snowballstemmer (docker/requirements-search.txt).
+  - package-ecosystem: pip
+    directory: /docker
+    schedule:
+      interval: weekly

@@ -42,7 +42,7 @@ Sizes at version 0.1.0: CIM-10 has 13044 records and 51204 rows, CIM-11 has 3721
 | `deploy.sh` | zsh deploy to the VPS: refuses a dirty tree, rebuilds `dist/www`, rsyncs, rebuilds the `search` image (the `web` one only with `--rebuild-web`, seeded from `justelesrcp-web` on a first deploy), restarts the containers, waits for healthchecks, compares public hashes, runs two searches. |
 | `.gitignore` | `data/raw/`, `data/vectors/`, `dist/`, `docker/.env`, `/.env`. |
 | `.githooks/pre-push` | Refuses to push anything but `main` to `main`, then runs `check_js.py`, the node tests and pytest. Enabled per clone with `git config core.hooksPath .githooks`. |
-| `.github/dependabot.yml` | Weekly updates of the Docker base images. |
+| `.github/dependabot.yml` | Weekly updates of the Docker base images and of `docker/requirements-search.txt`. |
 
 ### `scripts/`: build pipeline and tools
 
@@ -119,11 +119,12 @@ Copied as is into `dist/www/` by `build_site.py`, except the `_*.html` templates
 |---|---|
 | `docker-compose.yml` | Two services: `web` (`justelacim`) and `search` (`justelacim-search`), both non-root, read-only, `cap_drop: ALL`, `no-new-privileges`, memory-capped, healthchecked; `web` bound to `127.0.0.1:${PORT:-8654}`, `search` also on the external `justeles-embed` network. |
 | `web.Dockerfile` | Caddy built with the rate-limit module (xcaddy), plus the entrypoint. |
-| `search.Dockerfile` | Python slim with numpy and snowballstemmer, and `server/`. |
+| `search.Dockerfile` | Python slim with numpy and snowballstemmer (pinned in `requirements-search.txt`); `server/` is a bind mount. |
+| `requirements-search.txt` | The search service's two pinned dependencies, bumped by dependabot. |
 | `Caddyfile` | Clean URLs (`/cim10/F32.1` -> `.html`), Markdown twins for agents (by `Accept` or User-Agent), `Link` and `Vary` headers, CSP and security headers (relaxed only for `?debug=1`), per-IP rate limit on `/api/*`, Markdown 404 for agents, access log without the `q` parameter. |
 | `entrypoint.sh` | Stamps `STARTED_AT`, refuses a misconfigured `ANALYTICS_URL`, renders `/app-config.js` into a tmpfs, then execs Caddy. |
 | `env.example` | Every setting, documented. Copied to `docker/.env` (gitignored) on the VPS. |
-| `.dockerignore` | Deny-all allow-list, so a new file never slips into an image by accident. |
+| `.dockerignore` | Deny-all allow-list (only `requirements-search.txt` is let in), so a new file, `docker/.env` included, never slips into an image by accident. Shipped by `deploy.sh` so the VPS build honours it too. |
 
 ### `tests/`, `eval/`, `docs/`
 

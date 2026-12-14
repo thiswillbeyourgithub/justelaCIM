@@ -1,0 +1,5 @@
+# Dependencies of the `search` service (server/search.py), installed by
+# search.Dockerfile. Pinned so a rebuild is reproducible; dependabot
+# (.github/dependabot.yml, pip ecosystem) proposes the bumps.
+numpy==2.5.5
+snowballstemmer==3.2.1

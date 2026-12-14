@@ -142,17 +142,21 @@ open_ssh_master
 # 100k pages each time. --delay-updates parks the changed files and renames them
 # all at the end, and --delete-after removes old ones only then, so a visitor never
 # gets a new page with an old script mid-deploy. dist/www is bind-mounted live.
+# The extra args come before the default excludes: rsync keeps the first rule that
+# matches, so a caller can --include a dotfile.
 sync() { # local dir, remote dir (relative to REMOTE_DIR), extra rsync args...
   local src=$1 dst=$2
   shift 2
   echo "\ndeploy: syncing $src -> ~/${REMOTE_DIR}/$dst"
-  rsync -rz --checksum --delete-after --delay-updates --exclude '.*' --exclude '__pycache__' "$@" \
+  rsync -rz --checksum --delete-after --delay-updates "$@" --exclude '.*' --exclude '__pycache__' \
     -e "ssh ${SSH_OPTS[*]} -p ${VPS_PORT}" \
     --rsync-path="mkdir -p ${REMOTE_DIR}/$dst && rsync" \
     "$src/" "${VPS_USERNAME}@${VPS_IP}:${REMOTE_DIR}/$dst/"
 }
 # docker/.env is the VPS's own (analytics ids, ports): never sent, never deleted.
-sync docker docker --exclude '.env'
+# docker/.dockerignore is sent: it keeps that .env out of the image build context
+# and lets requirements-search.txt in.
+sync docker docker --exclude '.env' --include '.dockerignore'
 sync server server
 sync dist/index dist/index
 sync dist/www dist/www
