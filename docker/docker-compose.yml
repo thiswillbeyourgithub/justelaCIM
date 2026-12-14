@@ -1,0 +1,156 @@
+# Hardened hosting for justelaCIM: two containers.
+#
+#   web     Caddy (docker/web.Dockerfile): serves the static site (../dist/www,
+#           about 100k files: one HTML page and one Markdown twin per code) and
+#           proxies /api/search and /api/search.md to `search`. The only one that
+#           publishes a port, on loopback: TLS is terminated by the host's
+#           reverse proxy, which needs a cim.olicorne.org entry pointing here.
+#   search  server/search.py (docker/search.Dockerfile): holds the index
+#           (../dist/index, about 375 MB on disk, 650 MB resident) and embeds each
+#           query through justelesRCP's encoder over the shared `justeles-embed`
+#           network. This site ships no model: one encoder per host.
+#
+# Modelled on ../justelesdocs/docker/docker-compose.yml and
+# ../justelesRCP/docker/docker-compose.yml, whose comments explain each piece of
+# the hardening posture at length (read_only, cap_drop ALL, no-new-privileges,
+# tmpfs mode=1777, mem and pid ceilings, json log rotation). Only what differs, or
+# what would be surprising, is explained here.
+#
+# Every runtime setting comes from docker/.env (gitignored, copy docker/env.example)
+# through `env_file:`. There is deliberately no `environment:` block for those keys:
+# it would win over env_file and, since compose interpolates ${VAR} from the
+# directory it is run from, could shadow real values with empty ones. The few
+# ${VAR} interpolations below (ports, ids, ceilings, subnet) are compose's own
+# knobs, read from the same docker/.env because compose loads the .env next to
+# the compose file.
+
+# The project name is explicit because the default (the directory, `docker`) is
+# the same in the sibling repos deployed to the same host, and compose would then
+# treat their `web` containers as ours and recreate them (see the long story in
+# ../justelesdocs/docker/docker-compose.yml).
+name: justelacim
+
+x-hardened: &hardened
+  restart: unless-stopped
+  env_file:
+    - .env
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  # Not root: both serve read-only trees and write only to their tmpfs. The host
+  # ids, so the bind mounts read as the deploying user's files.
+  user: "${APP_UID:-1000}:${APP_GID:-1000}"
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-healthcheck-timing: &healthcheck-timing
+  interval: 30s
+  timeout: 3s
+  retries: 3
+
+services:
+  web:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    # Stable name so deploy.sh can `docker inspect justelacim` for its health check.
+    container_name: justelacim
+    # The entrypoint is a bind mount, whose exec bit is the host's and easy to lose
+    # over rsync, hence /bin/sh.
+    entrypoint: ["/bin/sh", "/usr/local/bin/entrypoint.sh"]
+    ports:
+      # BIND_ADDR is "127.0.0.1:" by default (the proxy is on the same host); set it
+      # empty in docker/.env to listen on every interface.
+      - "${BIND_ADDR:-127.0.0.1:}${PORT:-8654}:8654"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
+      - ${DIST_DIR:-../dist}/www:/srv:ro
+    tmpfs:
+      # /config and /data: Caddy wants them even without TLS. /gen: the
+      # app-config.js the entrypoint renders at each start. mode=1777 on every one:
+      # Docker remounts a bare tmpfs root-owned 0755 when the restart policy
+      # restarts a container, and this non-root Caddy would then restart-loop.
+      - /tmp:mode=1777
+      - /config:mode=1777
+      - /data:mode=1777
+      - /gen:mode=1777
+    cap_add:
+      # The caddy binary carries the file capability cap_net_bind_service=+ep, so
+      # execve() fails unless it is in the bounding set, which cap_drop ALL empties.
+      # no-new-privileges keeps the process from actually using it (8654 is not
+      # privileged).
+      - NET_BIND_SERVICE
+    networks:
+      - default
+    # Caddy serving static files stays far below this.
+    mem_limit: ${WEB_MEM_LIMIT:-256m}
+    memswap_limit: ${WEB_MEM_LIMIT:-256m}
+    oom_score_adj: -500
+    pids_limit: 128
+    depends_on:
+      - search
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8654/index.html"]
+
+  search:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: search.Dockerfile
+    container_name: justelacim-search
+    # The port and the index path are decided by this file (the mounts below and
+    # the Caddyfile's upstream), so they are fixed here rather than in docker/.env.
+    # EMBED_URL, SEARCH_CONCURRENCY and SEARCH_QUEUE come from docker/.env.
+    environment:
+      SEARCH_PORT: "8653"
+      INDEX_DIR: /index
+    volumes:
+      - ../server:/app:ro
+      - ${DIST_DIR:-../dist}/index:/index:ro
+    tmpfs:
+      - /tmp:mode=1777
+    networks:
+      # `default` for Caddy to reach it as search:8653; `justeles-embed` for it to
+      # reach the encoder as justelesrcp-embed:8461. Listing any network replaces
+      # the default membership, so `default` has to be named too.
+      - default
+      - justeles-embed
+    # The index is about 650 MB resident (int8 and binary vectors plus the row
+    # table). If the host runs out of memory, this one is the first of ours to go:
+    # the static site keeps working and the search box says it is unavailable.
+    mem_limit: ${SEARCH_MEM_LIMIT:-1g}
+    memswap_limit: ${SEARCH_MEM_LIMIT:-1g}
+    oom_score_adj: 500
+    pids_limit: 64
+    healthcheck:
+      <<: *healthcheck-timing
+      # Loading the index takes a few seconds at start.
+      start_period: 60s
+      test: ["CMD", "python", "-c",
+             "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8653/api/health').status==200 else 1)"]
+
+networks:
+  # A pinned subnet, for the reason given in ../justelesRCP/docker/docker-compose.yml:
+  # on a host whose Docker pool is exhausted, a new network lands in the 192.168
+  # fallback and loses outbound traffic (then the entrypoint's ANALYTICS_URL check
+  # fails and the site goes dark). 172.16.243.0/24 follows the allocation list kept
+  # in that file (240 justeles-embed, 241 justelesrcp, 242 justelesrecos); change
+  # NETWORK_SUBNET in docker/.env if the host already uses it.
+  default:
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-172.16.243.0/24}
+
+  # Created once per host by justelesRCP's deploy.sh (or by hand:
+  # `sudo docker network create justeles-embed`). External, so going down here can
+  # never remove the sibling's route.
+  justeles-embed:
+    external: true

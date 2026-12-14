@@ -1,0 +1,204 @@
+# justelaCIM: static site + search proxy. Plain HTTP on :8654, TLS is terminated by
+# the host's reverse proxy (see docker-compose.yml).
+#
+# Modelled on ../justelesRCP/docker/Caddyfile, which explains each choice at length
+# (rate limiting behind a proxy, the Markdown layers, the ?debug=1 CSP edit, no-cache).
+# Simpler here because every Markdown twin is a static file the build wrote next to
+# its page (/cim11/6A70.1 -> cim11/6A70.1.md), so no service converts anything.
+# scripts/dev_server.py mimics this file for local runs: change both together.
+{
+	# rate_limit comes from the caddy-ratelimit plugin (docker/web.Dockerfile) and is
+	# not a standard directive, so place it: before the proxy, so a flood is turned
+	# away before the upstream is dialed.
+	order rate_limit before reverse_proxy
+
+	# Requests arrive through the host's reverse proxy, so the per-IP limit needs
+	# the visitor's address from X-Forwarded-For. private_ranges trusts loopback and
+	# RFC 1918 peers (a proxy on the same host). Set TRUSTED_PROXIES in docker/.env
+	# if the proxy has a public address, else every visitor shares one bucket.
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:private_ranges}
+	}
+}
+
+# Headers of every answer, the 404 included (handle_errors starts from a clean
+# slate, hence a snippet rather than a second copy). No matcher in here: the site
+# and its handle_errors share one matcher namespace, so a matcher defined in a
+# snippet imported twice is "defined more than once".
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		# The one optional third-party origin is the umami tracker; the entrypoint
+		# derives ANALYTICS_ORIGIN from ANALYTICS_URL (empty when analytics is off,
+		# which leaves every directive 'self' only). form-action and object-src do
+		# not fall back to default-src, so they are spelled out (the search form is
+		# a GET to /).
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' {$ANALYTICS_ORIGIN:}; connect-src 'self' {$ANALYTICS_ORIGIN:}; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), browsing-topics=()"
+		# No hashed file names, so everything revalidates: a deploy shows on the next
+		# load and an unchanged file costs a 304.
+		Cache-Control "no-cache"
+		-Server
+	}
+}
+
+:8654 {
+	encode zstd gzip
+	import security_headers
+
+	# ?debug=1 (web/debug.js) loads the vendored eruda console, which injects <style>
+	# tags and a data: icon font. For those responses only, edit the policy of security_headers in
+	# place (find/replace, so it is written once): inline styles and data: fonts.
+	# `defer` applies the edit after the block above has set the header. Scripts
+	# stay 'self' only.
+	@debug query debug=1
+	header @debug {
+		Content-Security-Policy "style-src 'self';" "style-src 'self' 'unsafe-inline'; font-src 'self' data:;"
+		defer
+	}
+
+	# The served tree, bind-mounted read-only. Set at site level because the `file`
+	# matchers below are evaluated before any handle body runs.
+	root * /srv
+
+	# Runtime config (umami, DEV banner) rendered by docker/entrypoint.sh into the
+	# /gen tmpfs at start; it overrides the placeholder copy in /srv.
+	handle /app-config.js {
+		root * /gen
+		file_server
+	}
+
+	# The search service. Only the two public routes: /api/health (what is loaded)
+	# stays inside the compose network, for the healthcheck. Same origin, so the
+	# strict connect-src 'self' covers the page's fetch. Per-IP limit: every query
+	# costs the encoder justelesRCP shares with its siblings real CPU, while the
+	# service's own queue (SEARCH_CONCURRENCY, SEARCH_QUEUE) bounds the total. The
+	# window allows typing-speed searches; tune API_RATE_EVENTS / API_RATE_WINDOW.
+	@search path /api/search /api/search.md
+	handle @search {
+		request_body {
+			max_size 4KB
+		}
+		rate_limit {
+			zone search {
+				key {http.request.client_ip}
+				# One bucket per IPv6 /64, the block a single subscriber gets.
+				ipv6_prefix 64
+				events {$API_RATE_EVENTS:60}
+				window {$API_RATE_WINDOW:1m}
+			}
+		}
+		reverse_proxy search:8653
+	}
+	handle /api/* {
+		respond 404
+	}
+
+	# ── The Markdown twin, findable by any agent ──────────────────────────────────
+	# {vars.twin}: the twin of the address asked for, unset when it has none.
+	#   /, /index.html  -> /llms.txt (the home page's twin is the site guide)
+	#   /cim10/F32.1    -> /cim10/F32.1.md   ({path}.md exists)
+	#   /cim11/         -> /cim11/index.md   ({path}index.md exists)
+	#   /about          -> none
+	# `vars` runs before `header` and `rewrite`, so they all read the address the
+	# client asked for. The twin is spelled from {path} rather than taken from
+	# {file_match.relative}, which comes without its leading slash here and would
+	# make the Link header relative (/cim10/F32.1 -> /cim10/cim10/F32.1.md).
+	# A path never matches both: one ends with "/", the other cannot.
+	@home path / /index.html
+	@page_md file {path}.md
+	@dir_md file {path}index.md
+	vars @home twin /llms.txt
+	vars @page_md twin {path}.md
+	vars @dir_md twin {path}index.md
+	# Clients that want Markdown rather than HTML: anything sending Accept: text/markdown
+	# (several agent harnesses do), AI assistants fetching for a person, AI crawlers, and
+	# bare HTTP libraries. Classic search engines and link-preview bots are deliberately
+	# absent: they read the HTML's title, meta and JSON-LD, and showing a search engine
+	# other content than browsers get is cloaking. A browser never matches. Side effect:
+	# `curl https://cim.olicorne.org/cim10/F32.1` answers Markdown; send a browser
+	# User-Agent to see the HTML. Also read by handle_errors (the list mirrors justelesRCP's).
+	@agent expression `header_regexp('Accept', '(?i)text/(x-)?markdown') || header_regexp('User-Agent', '(?i)(ChatGPT-User|OAI-SearchBot|GPTBot|Claude-User|Claude-SearchBot|ClaudeBot|Claude-Web|anthropic-ai|Perplexity-User|PerplexityBot|MistralAI-User|Google-NotebookLM|DuckAssistBot|cohere-ai|YouBot|Meta-ExternalFetcher|CCBot|^curl/|^Wget/|^python-requests/|^python-httpx/|^Python-urllib/|^aiohttp/|^node-fetch/|^undici|^node$|^axios/|^Go-http-client/|^HTTPie/|^Deno/|^Bun/)')`
+	vars @agent agent 1
+
+	# (1) The usual guessed addresses of the guide.
+	@llms_alias path /.well-known/llms.txt /llms-full.txt /llm.txt /llms.md /index.md /index.html.md
+	rewrite @llms_alias /llms.txt
+
+	# (2) Pages advertise their twin in a header, which a harness sees even when it
+	# drops the <head> (the head has a <link rel="alternate"> too). Vary, because (3)
+	# answers the same URL two ways.
+	@has_twin not vars {vars.twin} ""
+	header @has_twin Link "<{vars.twin}>; rel=\"alternate\"; type=\"text/markdown\""
+	header @has_twin Vary "Accept, User-Agent"
+
+	# (3) Content negotiation: an agent asking for a page gets its twin. Rewrites
+	# are mutually exclusive, and (1) and (3) never match the same path.
+	@agent_twin {
+		vars {vars.agent} 1
+		not vars {vars.twin} ""
+	}
+	rewrite @agent_twin {vars.twin}
+
+	# The twins are for agents, not for search engines (which index the HTML). Twice
+	# because `header` runs before `rewrite`: a twin asked by name (@markdown) and one
+	# served by (3) under its page's address (@agent_twin) are two different paths.
+	# The type is set because Go's MIME table has no .md (and file_server keeps a
+	# Content-Type already set).
+	@markdown path *.md
+	header @markdown Content-Type "text/markdown; charset=utf-8"
+	header @markdown X-Robots-Tag "noindex"
+	header @agent_twin Content-Type "text/markdown; charset=utf-8"
+	header @agent_twin X-Robots-Tag "noindex"
+
+	# Everything else: the static tree. Code pages are stored as F32.1.html and
+	# linked as /cim10/F32.1, hence the .html try.
+	handle {
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
+	# (4) An address with no file. An agent gets a Markdown note pointing at the
+	# guide instead of an HTML page it cannot use; a browser gets the site's 404
+	# page. {host} rather than a hardcoded domain: the public host the proxy forwarded.
+	handle_errors 404 {
+		import security_headers
+		# @agent is the site's matcher (defined above): handle_errors shares its
+		# namespace and re-reads the request headers.
+		handle @agent {
+			header Content-Type "text/markdown; charset=utf-8"
+			respond <<MD
+				# 404: no page at this address
+
+				justelaCIM publishes the ICD-10 (CIM-10) and ICD-11 (CIM-11) classifications, also as Markdown:
+
+				- https://{host}/llms.txt : what the site is and how to read it (start here)
+				- https://{host}/api/search.md?q=...&v=cim10 : search, answered as Markdown
+				- https://{host}/cim10/ and https://{host}/cim11/ : the chapters, each code linking to its page
+				MD 404
+		}
+		handle {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
+	}
+
+	# Access log without the search text: /api/search?q=... would otherwise write
+	# what visitors look up (often a diagnosis) to the container log. The filter
+	# drops the q parameter and keeps the rest (v, n), e.g.
+	#   GET /api/search?q=d%C3%A9prim%C3%A9&v=cim11  is logged as  /api/search?v=cim11
+	log {
+		output stdout
+		format filter {
+			wrap console
+			fields {
+				request>uri query {
+					delete q
+				}
+			}
+		}
+	}
+}

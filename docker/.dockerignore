@@ -1,0 +1,5 @@
+# Both images build from this docker/ directory and COPY nothing from it (the
+# Caddyfile, the entrypoint, the code and the data are bind mounts), so the
+# build context is denied entirely: fail closed, nothing (docker/.env included)
+# is ever sent to the Docker daemon.
+*
