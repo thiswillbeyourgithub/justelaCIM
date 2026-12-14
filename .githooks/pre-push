@@ -1,0 +1,58 @@
+#!/bin/sh
+# pre-push hook: only local `main` to remote `main`, and only when the checks pass.
+#
+# Tracked here and activated once per clone with
+#     git config core.hooksPath .githooks
+# (the setting lives in .git/config, which is not committed). See CLAUDE.md.
+#
+# Git feeds one line per ref on stdin:
+#     <local ref> SP <local sha> SP <remote ref> SP <remote sha>
+# Anything but refs/heads/main -> refs/heads/main is refused: another branch, a
+# tag, a delete (local ref "(delete)"), or main pushed under another name. The
+# site is deployed by rsync (deploy.sh), so main is the only ref that ever
+# legitimately leaves this machine.
+#
+# Then, in order, each one aborting the push when it fails (all need no data, so
+# they run on any clone, in a few seconds):
+#   1. scripts/check_js.py: names no scope binds. There is no build step, hence no
+#      linter, and such a name parses fine and only throws when its line runs.
+#   2. node --test tests/js/: the pure JS modules and the tour's selector anchors.
+#   3. pytest tests/: the build, the ranking, the search service, the dev server.
+#
+# Written by Claude Code (Opus 5.5).
+
+remote_name="$1"
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$local_ref" ] && continue
+  if [ "$local_ref" != "refs/heads/main" ] || [ "$remote_ref" != "refs/heads/main" ]; then
+    echo "pre-push: refusing '$local_ref' -> '$remote_ref' on '${remote_name:-remote}';" \
+         "only local main to remote main may be pushed." >&2
+    status=1
+  fi
+done
+[ "$status" -eq 0 ] || exit 1
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+echo "pre-push: scripts/check_js.py" >&2
+if ! python scripts/check_js.py >&2; then
+  echo "pre-push: unbound JS reference(s); aborting push." >&2
+  exit 1
+fi
+
+echo "pre-push: node --test tests/js/" >&2
+if ! node --test tests/js/*.test.mjs >&2; then
+  echo "pre-push: JS tests failed; aborting push." >&2
+  exit 1
+fi
+
+# The test dependencies are given here rather than in a requirements file: the
+# scripts are PEP 723 (each declares its own), and uv caches them after the first run.
+echo "pre-push: pytest tests/" >&2
+if ! uv run --with pytest --with click --with loguru --with numpy --with snowballstemmer \
+     pytest -q tests/ >&2; then
+  echo "pre-push: Python tests failed; aborting push." >&2
+  exit 1
+fi
