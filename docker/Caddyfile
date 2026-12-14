@@ -29,6 +29,10 @@
 	header {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
+		# Same as the CSP's frame-ancestors, for browsers that predate it.
+		X-Frame-Options "DENY"
+		# No window opened from here, or opening this one, keeps a handle on it.
+		Cross-Origin-Opener-Policy "same-origin"
 		# The one optional third-party origin is the umami tracker; the entrypoint
 		# derives ANALYTICS_ORIGIN from ANALYTICS_URL (empty when analytics is off,
 		# which leaves every directive 'self' only). form-action and object-src do
