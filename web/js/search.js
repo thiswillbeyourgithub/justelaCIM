@@ -43,7 +43,9 @@ export const DEFAULT_V = "cim11";
 
 /** The classification shown when the URL names none: CIM-10 in French, else DEFAULT_V. */
 export const defaultV = (language) => (language === "fr" ? "cim10" : DEFAULT_V);
-const DEBOUNCE_MS = 350;
+// 600 ms, not the usual 300: every query costs a forward pass on the shared encoder,
+// so a pause long enough to mean "done typing" keeps the VPS load down.
+const DEBOUNCE_MS = 600;
 const N_RESULTS = 20;
 
 /** {q, v} from a location.search string; a missing or unknown v falls back to `fallback`. */
