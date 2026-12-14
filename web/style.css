@@ -182,7 +182,9 @@ ul.chapters { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem
 .code-page h1 .c { color: var(--accent); margin-right: .2rem; }
 .pills { margin: .2rem 0 .6rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.star { font-size: 1.1rem; line-height: 1; }
+.star { font-size: 1.1rem; line-height: 1; padding: .2rem .45rem; background: transparent; color: var(--accent); }
+/* .star rides on .btn for the shape and focus, but not its filled purple: a star next to
+   every result would outweigh the result, and the yellow "on" state is unreadable on purple. */
 .star.on { color: #e0a800; border-color: #e0a800; }
 .md-link { font-size: .88rem; }
 .ref { font-size: .9rem; }
