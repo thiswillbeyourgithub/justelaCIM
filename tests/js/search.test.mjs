@@ -3,7 +3,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { codeUrl, DEFAULT_V, readState, retryAfter, stateUrl } from "../../web/js/search.js";
+import { codeUrl, DEFAULT_V, defaultV, readState, retryAfter, stateUrl } from "../../web/js/search.js";
+
+test("defaultV: CIM-10 in French, CIM-11 otherwise", () => {
+  assert.equal(defaultV("fr"), "cim10");
+  assert.equal(defaultV("en"), "cim11");
+});
+
+test("the language default: a missing v takes it, and it is not written without a query", () => {
+  assert.deepEqual(readState("?q=asthme", "cim10"), { q: "asthme", v: "cim10" });
+  assert.deepEqual(readState("?q=asthme&v=cim11", "cim10"), { q: "asthme", v: "cim11" });
+  assert.equal(stateUrl({ q: "", v: "cim10" }, "", "cim10"), "/");
+  assert.equal(stateUrl({ q: "", v: "cim11" }, "", "cim10"), "/?v=cim11");
+  assert.equal(stateUrl({ q: "asthme", v: "cim10" }, "", "cim10"), "/?q=asthme&v=cim10");
+});
 
 test("readState: trims q, unknown or missing v falls back to the default", () => {
   assert.deepEqual(readState("?q=+d%C3%A9prim%C3%A9+&v=cim10"), { q: "déprimé", v: "cim10" });
@@ -14,7 +27,8 @@ test("readState: trims q, unknown or missing v falls back to the default", () =>
 test("stateUrl: only non-default values are written, and it round-trips", () => {
   assert.equal(stateUrl({ q: "", v: DEFAULT_V }), "/");
   assert.equal(stateUrl({ q: "", v: "cim10" }), "/?v=cim10");
-  assert.equal(stateUrl({ q: "trouble anxieux", v: DEFAULT_V }), "/?q=trouble+anxieux");
+  // v always goes with a query, so a shared link does not depend on the reader's language
+  assert.equal(stateUrl({ q: "trouble anxieux", v: DEFAULT_V }), "/?q=trouble+anxieux&v=cim11");
   for (const s of [{ q: "F32.1", v: "cim10" }, { q: "a&b=c?", v: "cim11" }]) {
     assert.deepEqual(readState(stateUrl(s).slice(1)), s);
   }

@@ -99,7 +99,7 @@ Copied as is into `dist/www/` by `build_site.py`, except the `_*.html` templates
 | `tour.css` | The tour overlay styles, copied from neurarium with its tokens mapped to ours. |
 | `manifest.webmanifest`, `icons/` | Installable app (no service worker). `icons/icon.svg` is the source of every PNG. |
 | `og.svg`, `og.png` | The 1200x630 social card and its source. |
-| `js/search.js` | Landing page: live search, URL state (`?q=&v=`), results, favourites and history lists. |
+| `js/search.js` | Landing page: live search, URL state (`?q=&v=`, default classification by language: CIM-10 in French), results, favourites and history lists. |
 | `js/page-actions.js` | The buttons the static pages carry: version slots, copy buttons, stars (delegated listeners, so results built later work too). |
 | `js/store.js` | localStorage wrapper (try/catch for private mode), keys prefixed `cim_`. |
 | `js/i18n.js` | `t(key)` over `window.__I18N__`, and the language switch. |

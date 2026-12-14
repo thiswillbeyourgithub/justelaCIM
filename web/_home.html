@@ -2,14 +2,16 @@
      which fills {{EXAMPLES}} and {{GRID_cim10}} / {{GRID_cim11}} (the chapter cards).
      search.js drives it: live results, the CIM-10 / CIM-11 choice, favourites and
      history (both localStorage only). The state lives in the URL (?q=...&v=cim10),
-     so a search is a shareable link; v=cim11 is the default and is not written. -->
+     so a search is a shareable link. CIM-10 is checked in the HTML because
+     French is the site's first language (no flash of the wrong choice there); search.js
+     then checks the language's default (defaultV) or the URL's v. -->
 <section class="hero">
   <h1>justela<b>CIM</b></h1>
   <p class="tag">{{t:tagline}}</p>
   <form id="search-form" class="searchbox" action="/" method="get" role="search">
     <div class="vpick" role="radiogroup">
-      <label><input type="radio" name="v" value="cim11" checked> {{t:cim11}}</label>
-      <label><input type="radio" name="v" value="cim10"> {{t:cim10}}</label>
+      <label><input type="radio" name="v" value="cim11"> {{t:cim11}}</label>
+      <label><input type="radio" name="v" value="cim10" checked> {{t:cim10}}</label>
     </div>
     <div class="qrow">
       <input id="q" type="search" name="q" autocomplete="off" maxlength="300" {{a:aria-label:search_label}} {{a:placeholder:search_placeholder}}>
