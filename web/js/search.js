@@ -1,11 +1,10 @@
 // The landing page: live semantic search, favourites, history and examples.
 //
 // State lives in the URL (?q=...&v=cim10) so a search is a shareable link. The
-// default classification follows the language (defaultV: CIM-10 in French, the one
-// French coders use, CIM-11 in English), so v is written whenever there is a query,
-// and a shared link shows the same classification whatever the reader's language;
-// without a query, v is written only when it differs from the language default, so
-// the bare landing page stays "/" and its picker follows a language switch. Typing
+// default classification is CIM-10 in every language (DEFAULT_V, the one coders use).
+// v is written whenever there is a query, so a shared link keeps naming its
+// classification even if the default changes; without a query, v is written only
+// when it is not the default, so the bare landing page stays "/". Typing
 // updates the URL in place (replaceState); a submitted search, an example or a
 // history entry adds a history step (pushState), and Back replays the previous search.
 //
@@ -33,42 +32,39 @@
 //
 // Written by Claude Code (Opus 5.5).
 
-import { biNode, el, lang, onLang, t, tNode } from "./i18n.js";
+import { biNode, el, lang, t, tNode } from "./i18n.js";
 import { paintStars } from "./page-actions.js";
 import { clearHistory, favourites, history, load, pushHistory, save } from "./store.js";
 
-export const VERSIONS = ["cim11", "cim10"];
-/** The classification of the API and of an English visitor; see defaultV. */
-export const DEFAULT_V = "cim11";
-
-/** The classification shown when the URL names none: CIM-10 in French, else DEFAULT_V. */
-export const defaultV = (language) => (language === "fr" ? "cim10" : DEFAULT_V);
+export const VERSIONS = ["cim10", "cim11"];
+/** The classification shown when the URL names none, whatever the language. */
+export const DEFAULT_V = "cim10";
 // 600 ms, not the usual 300: every query costs a forward pass on the shared encoder,
 // so a pause long enough to mean "done typing" keeps the VPS load down.
 const DEBOUNCE_MS = 600;
 const N_RESULTS = 20;
 
-/** {q, v} from a location.search string; a missing or unknown v falls back to `fallback`. */
-export function readState(search, fallback = DEFAULT_V) {
+/** {q, v} from a location.search string; a missing or unknown v falls back to DEFAULT_V. */
+export function readState(search) {
   const params = new URLSearchParams(search);
   const v = params.get("v");
-  return { q: (params.get("q") || "").trim(), v: VERSIONS.includes(v) ? v : fallback };
+  return { q: (params.get("q") || "").trim(), v: VERSIONS.includes(v) ? v : DEFAULT_V };
 }
 
 /**
  * The landing URL for a state: v always goes with a query, and alone only when it is
- * not `fallback` (the language default). `keep` is a query string whose other
+ * not DEFAULT_V. `keep` is a query string whose other
  * parameters survive (search owns only q and v): live typing rewrites the URL, and
  * must not drop ?debug=1 or ?tour=1 before their own scripts read them.
  *   stateUrl({q: "asthme", v: "cim10"}, "?debug=1&q=x") == "/?debug=1&q=asthme&v=cim10"
- *   stateUrl({q: "", v: "cim10"}, "", "cim10") == "/"
+ *   stateUrl({q: "", v: "cim10"}) == "/"
  */
-export function stateUrl({ q, v }, keep = "", fallback = DEFAULT_V) {
+export function stateUrl({ q, v }, keep = "") {
   const params = new URLSearchParams(keep);
   params.delete("q");
   params.delete("v");
   if (q) params.set("q", q);
-  if (v && (q || v !== fallback)) params.set("v", v);
+  if (v && (q || v !== DEFAULT_V)) params.set("v", v);
   const s = params.toString();
   return s ? `/?${s}` : "/";
 }
@@ -226,7 +222,7 @@ export function initSearch() {
   let shown = ""; // "v|q" of the results on screen, so a repeated query is not re-sent
   let answer = { v: "", results: [] }; // the results on screen, redrawn when the grouping changes
 
-  const currentV = () => form.querySelector('input[name="v"]:checked')?.value || defaultV(lang());
+  const currentV = () => form.querySelector('input[name="v"]:checked')?.value || DEFAULT_V;
   const setV = (v) => { const r = form.querySelector(`input[name="v"][value="${v}"]`); if (r) r.checked = true; };
 
   function setStatus(key, vars) {
@@ -293,7 +289,7 @@ export function initSearch() {
   function go(state, { push = false, remember = false } = {}) {
     input.value = state.q;
     setV(state.v);
-    const url = stateUrl(state, location.search, defaultV(lang()));
+    const url = stateUrl(state, location.search);
     if (url !== location.pathname + location.search) {
       if (push) window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
@@ -325,7 +321,7 @@ export function initSearch() {
     const a = ev.target.closest?.("a[data-example], a[data-replay]");
     if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
     ev.preventDefault();
-    const state = readState(new URL(a.href).search, defaultV(lang()));
+    const state = readState(new URL(a.href).search);
     if (a.dataset.qEn && lang() === "en") state.q = a.dataset.qEn; // examples carry both wordings
     go(state, { push: true, remember: true });
     input.focus();
@@ -336,17 +332,12 @@ export function initSearch() {
   });
   document.getElementById("history-clear")?.addEventListener("click", clearHistory);
 
-  window.addEventListener("popstate", () => go(readState(location.search, defaultV(lang()))));
-  // A language switch moves the picker to the new language's default, unless the URL
-  // names a classification (any search does, see stateUrl): results on screen stay.
-  onLang((language) => {
-    if (!new URLSearchParams(location.search).has("v")) go({ q: input.value.trim(), v: defaultV(language) });
-  });
+  window.addEventListener("popstate", () => go(readState(location.search)));
   document.addEventListener("cim:store", renderLists);
   window.addEventListener("storage", (ev) => { if (ev.key?.startsWith("cim_")) renderLists(); });
 
   renderLists();
-  const initial = readState(location.search, defaultV(lang()));
+  const initial = readState(location.search);
   go(initial);
   if (!initial.q) input.focus({ preventScroll: true });
 }
