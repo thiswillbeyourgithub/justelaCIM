@@ -61,7 +61,7 @@ uv run scripts/dev_server.py                                                    
 - **Landing page**: favourites, recent searches, example queries and the chapter grid.
 - **Links**: the search, the version and the open code are in the URL, so any view can be shared.
 - **Extras**: opt-in keyboard shortcuts (footer), a guided tour (`?tour=1`, or from About), and `?debug=1` for an on-screen console (eruda).
-- **AI assistants**: [`/llms.txt`](https://cim.olicorne.org/llms.txt), a Markdown twin of every page (`Accept: text/markdown`, or any known agent User-Agent including curl), and `/api/search.md?q=...&v=cim11`.
+- **AI assistants**: [`/llms.txt`](https://cim.olicorne.org/llms.txt), a Markdown twin of every page (`Accept: text/markdown`, or any known agent User-Agent including curl), and `/api/search.md?q=...&v=cim10` (or `v=cim11`; CIM-10 when omitted).
 
 ## Privacy
 

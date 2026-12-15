@@ -148,3 +148,11 @@ def test_description_is_cut_on_a_word(site: Site, strings: Strings):
 def test_jsonld_cannot_close_the_script_element():
     out = head("/x", "t", "d", jsonld={"name": "</script><script>alert(1)"})
     assert "</script><script>" not in out.split('application/ld+json">', 1)[1].rsplit("</script>", 1)[0]
+
+
+def test_header_search_defaults_to_cim10(strings: Strings):
+    """Pages outside a classification (home, About, 404) search CIM-10, the site's default."""
+    from build_site import Layout
+
+    html = Layout(strings).page(title="t", description="d", head_html="", main="")
+    assert '<input type="hidden" name="v" value="cim10">' in html

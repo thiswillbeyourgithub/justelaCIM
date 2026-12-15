@@ -61,7 +61,7 @@ uv run scripts/dev_server.py                                                    
 - **Page d'accueil** : favoris, recherches récentes, exemples de requêtes et grille des chapitres.
 - **Liens** : la recherche, la version et le code ouvert sont dans l'URL, donc chaque vue se partage par un lien.
 - **Options** : raccourcis clavier activables (pied de page), visite guidée (`?tour=1`, ou depuis À propos), et `?debug=1` pour une console à l'écran (eruda).
-- **Assistants IA** : [`/llms.txt`](https://cim.olicorne.org/llms.txt), un jumeau Markdown de chaque page (`Accept: text/markdown`, ou tout User-Agent d'agent connu, curl compris), et `/api/search.md?q=...&v=cim11`.
+- **Assistants IA** : [`/llms.txt`](https://cim.olicorne.org/llms.txt), un jumeau Markdown de chaque page (`Accept: text/markdown`, ou tout User-Agent d'agent connu, curl compris), et `/api/search.md?q=...&v=cim10` (ou `v=cim11` ; CIM-10 si absent).
 
 ## Vie privée
 

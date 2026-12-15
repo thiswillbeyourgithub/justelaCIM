@@ -12,7 +12,7 @@ anything.
 
 Routes (all GET):
 
-- `/api/search?q=...&v=cim10|cim11&n=20` -> JSON::
+- `/api/search?q=...&v=cim10|cim11&n=20` (v defaults to cim10) -> JSON::
 
       {"v": "cim10", "dim": 1024, "results": [
         {"key": "F43.2", "code": "F43.2", "slug": "F43.2", "kind": "category", "path": ["V", "F40-F48", "F43"],
@@ -256,7 +256,7 @@ def make_handler(service: Service, gate: Gate) -> type[http.server.BaseHTTPReque
             try:
                 n = int(params.get("n", DEFAULT_RESULTS))
                 with gate:
-                    answer = service.query(q=params.get("q", ""), v=params.get("v", "cim11"), n=n)
+                    answer = service.query(q=params.get("q", ""), v=params.get("v", "cim10"), n=n)
             except Busy:
                 return self._json(503, {"error": "busy, retry shortly"}, {"Retry-After": RETRY_AFTER})
             except ValueError as e:

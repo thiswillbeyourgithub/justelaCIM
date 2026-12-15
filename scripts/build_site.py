@@ -81,7 +81,7 @@ class Layout:
         self.template = template(LAYOUT, strings).replace("{{SITE}}", SITE)
 
     def page(self, *, title: str, description: str, head_html: str, main: str,
-             body_class: str = "", v: str = "cim11") -> str:
+             body_class: str = "", v: str = "cim10") -> str:
         """A whole HTML page."""
         html = (self.template.replace("{{TITLE}}", esc(title))
                 .replace("{{DESCRIPTION}}", esc(description))
@@ -241,8 +241,8 @@ def llms_txt(site: Site) -> str:
         "",
         "## Search",
         "",
-        f"- Semantic search, Markdown answer: {SITE}/api/search.md?q=<words>&v=cim11 (or v=cim10). A bare code (q=F32.1) jumps to that code. Optional n=<1..50> results.",
-        f"- Same as JSON: {SITE}/api/search?q=<words>&v=cim11",
+        f"- Semantic search, Markdown answer: {SITE}/api/search.md?q=<words>&v=cim10 (or v=cim11; cim10 when omitted). A bare code (q=F32.1) jumps to that code. Optional n=<1..50> results.",
+        f"- Same as JSON: {SITE}/api/search?q=<words>&v=cim10",
         "",
         "## Browse (Markdown)",
         "",

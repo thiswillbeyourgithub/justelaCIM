@@ -162,6 +162,9 @@ def test_http_routes_and_status_codes(index_dir: Path) -> None:
     try:
         with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve&v=cim10") as r:
             assert json.load(r)["results"][0]["code"] == "F43.2"
+        # no v: CIM-10, the site's default (it was CIM-11, which this index lacks: 400)
+        with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve") as r:
+            assert json.load(r)["v"] == "cim10"
         with urllib.request.urlopen(f"{base}/api/search.md?q=br%C3%A8ve&v=cim10") as r:
             assert r.headers["Content-Type"].startswith("text/markdown")
         with urllib.request.urlopen(f"{base}/api/health") as r:
