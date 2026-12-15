@@ -14,7 +14,7 @@
 // search.js. When the tour ends the URL the visitor arrived with is put back the same
 // way, which empties the field and the results again:
 //
-//   arrived at "/"  ->  steps show "/?q=déprimé"  ->  end: back to "/"
+//   arrived at "/"  ->  steps show "/?q=essoufflement&v=cim10"  ->  end: back to "/"
 //
 // Step bodies are both languages as two lang spans, like the static pages, so the
 // language switch (one of the things the tour shows) flips the open bubble at once.
@@ -30,13 +30,15 @@ import { stateUrl } from "./search.js";
 import { createTour } from "./tour/index.js";
 
 /**
- * The search every hands-on step shows. "déprimé" is an everyday word that no
- * title contains, so it shows the semantic search at work: it ranks MB24.5
- * "Humeur dépressive" then 6A7Z "Troubles dépressifs". The accentless "deprime"
- * was tried first and dropped: the encoder ranks FA70.2 "Lordose" above any
- * mood code for it, a poor first impression.
+ * The search every hands-on step shows, in CIM-10 (the site's default; the version
+ * step then switches it to CIM-11). "essoufflement" is an everyday word that no
+ * title contains, and it lands on the medical term through a synonym in both
+ * classifications: R06.0 "Dyspnée" in CIM-10, MD11.5 "Dyspnée" in CIM-11.
+ * "déprimé", the demo while CIM-11 was the default, was dropped: in CIM-10 its
+ * first result is F31.4, a bipolar disorder, through a definition that contains
+ * the word (and the accentless "deprime" ranks FA70.2 "Lordose" first in CIM-11).
  */
-export const DEMO = { q: "déprimé", v: "cim11" };
+export const DEMO = { q: "essoufflement", v: "cim10" };
 
 /** Show a landing state through the URL, as the Back button would (see the header). */
 function show(state) {
@@ -55,9 +57,9 @@ export const STEPS = [
   { key: "tour_search", target: "#q", before: demo },
   { key: "tour_results", target: "#results > li:first-child", before: demo },
   { key: "tour_star", target: "#results > li:first-child [data-star]", before: demo },
-  // Hands-on: Next stays grey until the visitor clicks ICD-10 (label or radio, a click
-  // on the label reaches the radio too), which reruns the demo search in CIM-10.
-  { key: "tour_version", target: "#search-form .vpick", interactive: true, tapTarget: '#search-form .vpick input[value="cim10"]', before: demo },
+  // Hands-on: Next stays grey until the visitor clicks ICD-11 (label or radio, a click
+  // on the label reaches the radio too), which reruns the demo search in CIM-11.
+  { key: "tour_version", target: "#search-form .vpick", interactive: true, tapTarget: '#search-form .vpick input[value="cim11"]', before: demo },
   { key: "tour_tools", target: "header.top .tools" },
   { key: "tour_chapters", target: ".grids", scrollTo: true, scrollAlign: "top" },
   { key: "tour_footer", target: "footer.foot [data-shortcuts]", scrollTo: true },

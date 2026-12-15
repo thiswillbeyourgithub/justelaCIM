@@ -15,6 +15,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { DEFAULT_V } from "../../web/js/search.js";
 import { DEMO, STEPS } from "../../web/js/tour-steps.js";
 
 const read = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
@@ -69,6 +70,14 @@ test("every tour string exists in French and English", () => {
 
 test("the demo search is a valid landing state", () => {
   assert.ok(DEMO.q && ["cim10", "cim11"].includes(DEMO.v));
+});
+
+test("the demo runs in the default classification and the hands-on click goes to the other one", () => {
+  // Clicking the radio already checked fires no change: Next would stay grey for good.
+  assert.equal(DEMO.v, DEFAULT_V);
+  const hands = STEPS.find((s) => s.key === "tour_version");
+  const other = DEMO.v === "cim10" ? "cim11" : "cim10";
+  assert.equal(hands.tapTarget, `#search-form .vpick input[value="${other}"]`);
 });
 
 test("the matcher itself rejects a renamed id or class", () => {

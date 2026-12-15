@@ -6,7 +6,7 @@
 
 The node test (tests/js/tour.test.mjs) only proves the selectors still exist; this
 proves the tour still works: every step is reached with real mouse clicks, the
-hands-on step (CIM-10 radio) really needs its click before Next ungreys, the page
+hands-on step (CIM-11 radio) really needs its click before Next ungreys, the page
 is back to its arrival state at the end, and no console error fired on the way.
 It also checks when the tour starts by itself: on a first visit to "/", never on a
 shared search link (?q=...), never with ?tour=0, and not again once finished.
@@ -32,7 +32,7 @@ import click
 from loguru import logger
 from playwright.sync_api import Page, sync_playwright
 
-TAP = '#search-form .vpick input[value="cim10"]'
+TAP = '#search-form .vpick input[value="cim11"]'
 
 
 def headless_shell() -> str | None:
@@ -72,8 +72,8 @@ def walk(*, page: Page, base: str) -> list[str]:
             # The hands-on step: Next stays grey until the real click, which advances.
             page.click(TAP)
             page.wait_for_function(f"() => document.querySelector('#tour-root .tour-step').textContent.replace(/ /g, '') !== '{n}/{total}'", timeout=5000)
-            if "v=cim10" not in page.url:
-                problems.append(f"step {n}: clicking CIM-10 did not switch the search: {page.url}")
+            if "v=cim11" not in page.url:
+                problems.append(f"step {n}: clicking CIM-11 did not switch the search: {page.url}")
             continue
         if n == 3 and page.locator("#results > li").count() == 0:
             problems.append("step 3: the demo search showed no results")
