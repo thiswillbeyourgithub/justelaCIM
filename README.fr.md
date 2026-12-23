@@ -55,20 +55,20 @@ uv run scripts/dev_server.py                                                    
 
 ## Utilisation
 
-- **Recherche** : tapez une description en français ou en anglais, choisissez CIM-10 ou CIM-11 (CIM-10 par défaut dans les deux langues ; un lien de recherche nomme toujours sa classification). Un code (`F32.1`, `f321`, `6A70`) amène d'abord à ce code. Chaque résultat indique sur quel texte il a été trouvé (« trouvé via synonyme ou inclusion : Déprimé SAI »). Une exclusion amène au code vers lequel elle renvoie, affiché comme « à distinguer de ». Les résultats sont regroupés par défaut sous leur catégorie (F41.0 et F41.2 sous F41, catégories classées par leur meilleur résultat, codes dans l'ordre de la classification) ; décochez « Regrouper par catégorie » pour le classement à plat, le choix est mémorisé.
+- **Recherche** : tapez une description en français ou en anglais, choisissez CIM-10 ou CIM-11 (CIM-10 par défaut dans les deux langues ; un lien de recherche nomme toujours sa classification). Un code (`F32.1`, `f321`, `6A70`) amène d'abord à ce code. Chaque résultat indique sur quel texte il a été trouvé (« trouvé via synonyme ou inclusion : Déprimé SAI »). Une exclusion amène au code vers lequel elle renvoie, affiché comme « à distinguer de ». Les résultats sont regroupés par défaut sous leur catégorie (F41.0 et F41.2 sous F41, catégories classées par leur meilleur résultat, codes dans l'ordre de la classification) ; décochez « Regrouper par catégorie » pour le classement à plat. Cochez « Titres seulement » pour ne retenir que les titres des codes et ignorer les synonymes, inclusions et définitions ; les deux choix sont mémorisés.
 - **Navigation** : `/cim10/` et `/cim11/` listent les chapitres, et chaque page de code montre sa sous-arborescence. L'arborescence est en HTML pur, elle fonctionne donc sans JS.
 - **Pages de code** : copiez le code en un clic, mettez-le en favori avec l'étoile (les favoris restent dans votre navigateur), suivez la correspondance OMS vers l'autre version, ou regardez les codes proches, marqués comme suggestions.
 - **Page d'accueil** : favoris, recherches récentes, exemples de requêtes et grille des chapitres.
 - **Liens** : la recherche, la version et le code ouvert sont dans l'URL, donc chaque vue se partage par un lien.
 - **Options** : raccourcis clavier activables (pied de page), visite guidée (`?tour=1`, ou depuis À propos), et `?debug=1` pour une console à l'écran (eruda).
-- **Assistants IA** : [`/llms.txt`](https://cim.olicorne.org/llms.txt), un jumeau Markdown de chaque page (`Accept: text/markdown`, ou tout User-Agent d'agent connu, curl compris), et `/api/search.md?q=...&v=cim10` (ou `v=cim11` ; CIM-10 si absent).
+- **Assistants IA** : [`/llms.txt`](https://cim.olicorne.org/llms.txt), un jumeau Markdown de chaque page (`Accept: text/markdown`, ou tout User-Agent d'agent connu, curl compris), et `/api/search.md?q=...&v=cim10` (ou `v=cim11` ; CIM-10 si absent). Ajoutez `&title_only=1` pour ne retenir que les titres.
 
 ## Vie privée
 
 Identique à la page À propos (`web/_about.html`) :
 
 - Le texte que vous cherchez est envoyé au serveur, qui le transforme en vecteur et le compare aux codes. Il n'est ni enregistré ni journalisé : le journal d'accès de Caddy retire le paramètre `q`, et le service de recherche ne journalise jamais les requêtes.
-- Les favoris, l'historique de recherche, le choix du regroupement, le thème et la langue restent dans votre navigateur (localStorage) et ne sont jamais envoyés.
+- Les favoris, l'historique de recherche, les choix de regroupement et de titres seulement, le thème et la langue restent dans votre navigateur (localStorage) et ne sont jamais envoyés.
 - Mesure d'audience sans cookie par une instance umami auto-hébergée (pages vues et quelques clics, jamais le texte de vos recherches). Elle est désactivée quand `ANALYTICS_URL` est vide.
 
 ## Déploiement

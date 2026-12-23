@@ -86,7 +86,7 @@ Copied as is into `dist/www/` by `build_site.py`, except the `_*.html` templates
 | File | Role |
 |---|---|
 | `_layout.html` | Shared chrome of every page: head (CSP-safe scripts only), header, footer, `<noscript>` agent note. |
-| `_home.html` | Landing page body: search box, CIM-10 / CIM-11 choice, "Group by category" box, results, favourites, history, examples, chapter grid. |
+| `_home.html` | Landing page body: search box, CIM-10 / CIM-11 choice, "Group by category" and "Titles only" boxes, results, favourites, history, examples, chapter grid. |
 | `_about.html` | About page, FR and EN blocks. Its privacy section and the README's say the same thing. |
 | `strings.json` | Every UI string, FR and EN. Fills the HTML at build time and becomes `strings.js` for the JS. |
 | `version.js` | `window.__APP_VERSION__`, the only place the version is written. |
@@ -99,9 +99,9 @@ Copied as is into `dist/www/` by `build_site.py`, except the `_*.html` templates
 | `tour.css` | The tour overlay styles, copied from neurarium with its tokens mapped to ours. |
 | `manifest.webmanifest`, `icons/` | Installable app (no service worker). `icons/icon.svg` is the source of every PNG. |
 | `og.svg`, `og.png` | The 1200x630 social card and its source. |
-| `js/search.js` | Landing page: live search, URL state (`?q=&v=`, CIM-10 by default in every language), results nested under their top category (`groupResults`, the API's `group`) or flat, favourites and history lists. |
+| `js/search.js` | Landing page: live search, URL state (`?q=&v=`, CIM-10 by default in every language), results nested under their top category (`groupResults`, the API's `group`) or flat, "Titles only" toggle (`title_only=1` API parameter), favourites and history lists. |
 | `js/page-actions.js` | The buttons the static pages carry: version slots, copy buttons, stars (delegated listeners, so results built later work too). |
-| `js/store.js` | localStorage wrapper (try/catch for private mode), keys prefixed `cim_`. |
+| `js/store.js` | localStorage wrapper (try/catch for private mode), keys prefixed `cim_` (`cim_grouped`, `cim_title_only`, favourites, history). |
 | `js/i18n.js` | `t(key)` over `window.__I18N__`, and the language switch. |
 | `js/popup.js` | The shared `<dialog>` used by What's new, shortcuts and the DEV popup. |
 | `js/whats-new.js` | Opens the changelog when the stored last-seen version is older than the current one. |
@@ -157,6 +157,10 @@ Per query (`server/ranking.py`):
 4. Stemmed, accent-folded BM25 (French and English Snowball) over the whole classification adds its own best 50 codes, then `score = cosine + 0.2 * bm25 / best_bm25 - 0.1 * supplementary`. `supplementary` is 1 for the ICD-11 chapters that never stand alone (X extension codes, V functioning, 26 traditional medicine). Without the demotion, chapter X (18% of CIM-11 rows) filled the top of "dépression" with "Diminution de la pression".
 
 Every constant was chosen with `scripts/eval.py`. The numbers are in DESIGN.md, and a ranking change has to report them again.
+
+### Title-only mode
+
+An opt-in checkbox ("Titles only") and API parameter (`title_only=1`) restrict the ranking to rows of kind `title`: synonym, inclusion, definition and exclusion rows are filtered out of the Hamming shortlist, and a separate BM25 index built on title texts only (`Index.bm25_title`) replaces the full one. `Index.is_title` (a per-row boolean mask) and `Index.bm25_title` are rebuilt from the rows on every load, so nothing extra is stored on disk. The preference is kept in localStorage (`cim_title_only`).
 
 ### Exclusions are rows owned by their target
 
