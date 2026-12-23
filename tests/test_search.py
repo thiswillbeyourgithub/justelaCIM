@@ -79,6 +79,21 @@ def test_semantic_query_reports_the_matching_exclusion_row(index_dir: Path) -> N
     assert top["chapter"] == {"code": "V", "title": {"fr": "Troubles mentaux", "en": "Mental disorders"}}
 
 
+def test_title_only_ignores_non_title_rows(index_dir: Path) -> None:
+    """The query vector points at the exclusion row (axis 2). With title_only it is
+    invisible: F43.2 can only match through its title (axis 1), so F32 (axis 0)
+    does not win through the exclusion either."""
+    svc = search.Service(index_dir=index_dir, embed=FakeEmbed(unit(2)))
+    # Default: the exclusion row matches, F43.2 comes first with via=F32.
+    default = svc.query(q="réaction brève", v="cim10", n=5)
+    assert default["results"][0]["code"] == "F43.2"
+    assert default["results"][0]["match"]["kind"] == "exclusion"
+    # title_only: the exclusion row is filtered out of the semantic shortlist.
+    titled = svc.query(q="réaction brève", v="cim10", n=5, title_only=True)
+    kinds = {r["code"]: r["match"]["kind"] if r["match"] else None for r in titled["results"]}
+    assert kinds.get("F43.2") != "exclusion"  # the exclusion row did not rank it
+
+
 def test_group_is_the_top_category_above_the_result(index_dir: Path) -> None:
     """The page nests results under `group`: F43.2 under F43, and F32 (no category above) under itself."""
     svc = search.Service(index_dir=index_dir, embed=FakeEmbed(unit(2)))

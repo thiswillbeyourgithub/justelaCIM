@@ -26,11 +26,11 @@ def unit(*axes: float) -> np.ndarray:
 
 
 ROWS = [
-    {"owner": "F32", "text": "Épisodes dépressifs"},
-    {"owner": "F32.1", "text": "Épisode dépressif moyen"},
-    {"owner": "F43.2", "text": "Troubles de l'adaptation"},
-    {"owner": "F43.2", "text": "Choc culturel"},
-    {"owner": "F41.0", "text": "Trouble panique"},
+    {"owner": "F32", "text": "Épisodes dépressifs", "kind": "title"},
+    {"owner": "F32.1", "text": "Épisode dépressif moyen", "kind": "title"},
+    {"owner": "F43.2", "text": "Troubles de l'adaptation", "kind": "title"},
+    {"owner": "F43.2", "text": "Choc culturel", "kind": "synonym"},
+    {"owner": "F41.0", "text": "Trouble panique", "kind": "title"},
 ]
 CODES = {"F32": "F32", "F32.1": "F32.1", "F43.2": "F43.2", "F41.0": "F41.0"}
 VECTORS = np.stack([unit(1, 0, 0, 0), unit(0.9, 0.3, 0, 0), unit(0, 0, 1, 0), unit(0, 0, 0.8, 0.5),
@@ -138,3 +138,24 @@ def test_asking_fewer_results_returns_a_prefix() -> None:
     assert full[0] == "F32.1"
     for k in (1, 2, 3):
         assert [h.owner for h in search(index=idx, qvec=q, query="", demote=0.5, top_k=k)] == full[:k]
+
+
+def test_title_only_ignores_synonym_rows() -> None:
+    # F32 owns a title (row 0, axis 0) and a synonym (row 1, axis 1). The query
+    # points at the synonym. With title_only the synonym row is invisible, so
+    # F32 can only match through its title row.
+    rows = [
+        {"owner": "F32", "text": "Épisodes dépressifs", "kind": "title"},
+        {"owner": "F32", "text": "Tentative de suicide", "kind": "synonym"},
+        {"owner": "F41.0", "text": "Trouble panique", "kind": "title"},
+    ]
+    codes = {"F32": "F32", "F41.0": "F41.0"}
+    vectors = np.stack([unit(1, 0, 0, 0), unit(0, 1, 0, 0), unit(0, 0, 1, 0)])
+    idx = Index.build(vectors=vectors, rows=rows, codes=codes, dim=DIM)
+    q = unit(0, 1, 0, 0)  # points at the synonym row
+    # Default: the synonym row (row 1) is the best match for F32.
+    f32 = next(h for h in search(index=idx, qvec=q, query="", bm25_weight=0.0) if h.owner == "F32")
+    assert f32.row == 1
+    # title_only: the synonym row is filtered out, F32 matches via its title (row 0).
+    f32 = next(h for h in search(index=idx, qvec=q, query="", bm25_weight=0.0, title_only=True) if h.owner == "F32")
+    assert f32.row == 0

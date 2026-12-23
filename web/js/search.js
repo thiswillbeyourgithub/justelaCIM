@@ -216,6 +216,7 @@ export function initSearch() {
   const favSec = document.getElementById("favourites");
   const histSec = document.getElementById("history");
   const groupBox = document.getElementById("grouped");
+  const titleBox = document.getElementById("title-only");
 
   let timer = 0;
   let controller = null;
@@ -256,12 +257,14 @@ export function initSearch() {
       setStatus(null);
       return;
     }
-    if (`${v}|${q}` === shown && attempt === 0) return;
+    const titleOnly = titleBox?.checked ?? false;
+    if (`${v}|${q}|${titleOnly}` === shown && attempt === 0) return;
     controller = new AbortController();
     setStatus("searching");
     let res;
     try {
-      const url = `/api/search?q=${encodeURIComponent(q)}&v=${v}&n=${N_RESULTS}`;
+      const url = `/api/search?q=${encodeURIComponent(q)}&v=${v}&n=${N_RESULTS}`
+        + (titleOnly ? "&title_only=1" : "");
       res = await fetch(url, { signal: controller.signal });
     } catch (err) {
       if (err.name !== "AbortError") setStatus("search_error");
@@ -277,7 +280,7 @@ export function initSearch() {
       return;
     }
     const data = await res.json();
-    shown = `${v}|${q}`;
+    shown = `${v}|${q}|${titleOnly}`;
     const results = data.results || [];
     answer = { v, results };
     renderResults();
@@ -310,6 +313,14 @@ export function initSearch() {
     save("cim_grouped", groupBox.checked);
     renderResults();
   });
+  if (titleBox) {
+    titleBox.checked = load("cim_title_only", false);
+    titleBox.addEventListener("change", () => {
+      save("cim_title_only", titleBox.checked);
+      shown = ""; // the ranking changed, re-run the current query
+      run(input.value.trim(), currentV());
+    });
+  }
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     shown = ""; // an explicit submit always asks again (e.g. after an error)

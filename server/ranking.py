@@ -242,6 +242,10 @@ class Index:
     by_owner, owner_ptr : np.ndarray
         The rows grouped by owner: owner o has rows `by_owner[owner_ptr[o]:owner_ptr[o + 1]]`.
         Step 5 needs every row of a code that the Hamming pass did not keep.
+    is_title : np.ndarray
+        (n,) bool, True for rows whose kind is "title". Used by `title_only` search.
+    bm25_title : BM25
+        BM25 built on title rows only, for `title_only` search.
     """
 
     bits: np.ndarray
@@ -253,6 +257,8 @@ class Index:
     by_owner: np.ndarray = field(repr=False)
     owner_ptr: np.ndarray = field(repr=False)
     bm25: BM25 = field(repr=False)
+    is_title: np.ndarray = field(repr=False)
+    bm25_title: BM25 = field(repr=False)
 
     @classmethod
     def build(cls, *, vectors: np.ndarray, rows: list[dict], codes: dict[str, str], dim: int,
@@ -283,14 +289,19 @@ class Index:
         position = {k: i for i, k in enumerate(keys)}
         row_owner = np.array([position[r["owner"]] for r in rows], dtype=np.int32)
         docs: list[list[str]] = [[] for _ in keys]
+        docs_title: list[list[str]] = [[] for _ in keys]
+        is_title = np.array([r["kind"] == "title" for r in rows], dtype=bool)
         for r in rows:
             docs[position[r["owner"]]].append(r["text"])
+            if r["kind"] == "title":
+                docs_title[position[r["owner"]]].append(r["text"])
         lookup = {code_key(c): position[k] for k, c in codes.items() if c}
         supp = np.array([k in supplementary for k in keys], dtype=np.float32)
         by_owner = np.argsort(row_owner, kind="stable").astype(np.int32)
         owner_ptr = np.concatenate([[0], np.cumsum(np.bincount(row_owner, minlength=len(keys)))]).astype(np.int64)
         return cls(bits=bits, q8=q8, row_owner=row_owner, keys=keys, codes=lookup, supplementary=supp,
-                   by_owner=by_owner, owner_ptr=owner_ptr, bm25=BM25.build(docs=docs))
+                   by_owner=by_owner, owner_ptr=owner_ptr, bm25=BM25.build(docs=docs),
+                   is_title=is_title, bm25_title=BM25.build(docs=docs_title))
 
     def save(self, *, out_dir: Path, rows: list[dict], codes: dict[str, str], extra: dict | None = None) -> None:
         """Write the arrays and the tables that `load` reads back.
@@ -334,7 +345,8 @@ def exact_code(*, index: Index, query: str) -> int | None:
 
 
 def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, shortlist: int = SHORTLIST,
-           bm25_weight: float = BM25_WEIGHT, lexical: int = LEXICAL, demote: float = DEMOTE) -> list[Hit]:
+           bm25_weight: float = BM25_WEIGHT, lexical: int = LEXICAL, demote: float = DEMOTE,
+           title_only: bool = False) -> list[Hit]:
     """Rank codes for one query. See the module docstring for the steps.
 
     Parameters
@@ -347,6 +359,10 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
         The raw query text, for the exact-code jump and BM25.
     top_k, shortlist, bm25_weight, lexical, demote
         See the module constants.
+    title_only : bool
+        When True, only rows of kind "title" take part in the semantic shortlist
+        and the lexical steps; synonyms, inclusions, definitions and exclusions
+        are ignored. Uses `index.is_title` and `index.bm25_title`.
 
     Returns
     -------
@@ -360,6 +376,10 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
     dist = np.bitwise_count(np.bitwise_xor(index.bits, qbits)).sum(axis=1, dtype=np.int32)
     keep = min(shortlist, n)
     short = np.argpartition(dist, keep - 1)[:keep] if keep < n else np.arange(n)
+    if title_only:
+        # Drop non-title rows from the shortlist. Filtering after argpartition (not
+        # by inflating dist) also covers keep == n, where every row is kept.
+        short = short[index.is_title[short]]
     short.sort()  # ascending row order reads the memory-mapped q8 front to back
     cos = (np.asarray(index.q8[short], dtype=np.float32) @ qvec) / 127.0
 
@@ -372,13 +392,16 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
     cand_owner, cand_cos, cand_row = owners[best], cos[order[best]], short[order[best]]
 
     # Step 5: the best lexical codes the semantic pass missed, rescored on all their rows.
-    lex_all = index.bm25.scores(query=query) if bm25_weight > 0 or lexical > 0 else np.zeros(len(index.keys))
+    bm25 = index.bm25_title if title_only else index.bm25
+    lex_all = bm25.scores(query=query) if bm25_weight > 0 or lexical > 0 else np.zeros(len(index.keys))
     if lexical > 0 and lex_all.max(initial=0.0) > 0:
         k = min(lexical, len(lex_all))
         top_lex = np.argpartition(-lex_all, k - 1)[:k]
         extra = np.setdiff1d(top_lex[lex_all[top_lex] > 0], cand_owner)
         if len(extra):
             rows = np.concatenate([index.by_owner[index.owner_ptr[o]:index.owner_ptr[o + 1]] for o in extra])
+            if title_only:
+                rows = rows[index.is_title[rows]]
             rows.sort()
             rcos = (np.asarray(index.q8[rows], dtype=np.float32) @ qvec) / 127.0
             ro = index.row_owner[rows]
