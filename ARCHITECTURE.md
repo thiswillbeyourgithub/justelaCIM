@@ -61,7 +61,7 @@ All Python scripts are PEP 723 (`uv run scripts/x.py`), with click and loguru.
 | `embed.py` | Embeds the rows with `../justelesRCP/src/onnx_embed.py`, loaded by path, into `data/vectors/bakes_ignore_backups/<bake>/<v>.npy` (float16, 1024 dims). Gated on a digest of model, weights, prefix and texts. |
 | `build_index.py` | The served index (`dist/index/<v>/`: `bits.npy`, `q8.npy`, `index.json`) and the precomputed neighbours of every code (`dist/work/neighbours.json`). |
 | `build_site.py` | The static site `dist/www/`: landing, about, chapter grids, one page + Markdown twin per code, 404, `llms.txt`, `robots.txt`, sitemap index, `strings.js`, `changelog.json`. `--only CODE` rebuilds a few pages without wiping the tree. |
-| `eval.py` | Recall@1/5/10 and MRR on `eval/queries.jsonl`, using the service's own `ranking.search`. Sweeps dims, BM25 weight, demotion, lexical pool. |
+| `eval.py` | Recall@1/5/10 and MRR on `eval/queries.jsonl`, using the service's own `ranking.search`. Sweeps dims, BM25 weight, demotion, lexical pool. Measures the served titles-only mode by default, `--full` for the full mode. |
 | `dev_server.py` | Serves `dist/www/` the way production Caddy does, by parsing `docker/Caddyfile`, and proxies `/api/search*` to a local `server/search.py`. |
 | `tour_walk.py` | Headless Playwright walk of the guided tour against the dev server: every step reached with real input, clean end state, no console error. |
 | `check_js.py` | Stdlib scope checker for `web/**/*.js`: reports identifiers no enclosing scope binds. Copied from neurarium. |
@@ -86,7 +86,7 @@ Copied as is into `dist/www/` by `build_site.py`, except the `_*.html` templates
 | File | Role |
 |---|---|
 | `_layout.html` | Shared chrome of every page: head (CSP-safe scripts only), header, footer, `<noscript>` agent note. |
-| `_home.html` | Landing page body: search box, CIM-10 / CIM-11 choice, "Group by category" and "Titles only" boxes, results, favourites, history, examples, chapter grid. |
+| `_home.html` | Landing page body: search box, CIM-10 / CIM-11 choice, a collapsed "Advanced" `<details>` panel holding the "Group by category" and "Titles only" boxes, results, favourites, history, examples, chapter grid. |
 | `_about.html` | About page, FR and EN blocks. Its privacy section and the README's say the same thing. |
 | `strings.json` | Every UI string, FR and EN. Fills the HTML at build time and becomes `strings.js` for the JS. |
 | `version.js` | `window.__APP_VERSION__`, the only place the version is written. |
@@ -99,7 +99,7 @@ Copied as is into `dist/www/` by `build_site.py`, except the `_*.html` templates
 | `tour.css` | The tour overlay styles, copied from neurarium with its tokens mapped to ours. |
 | `manifest.webmanifest`, `icons/` | Installable app (no service worker). `icons/icon.svg` is the source of every PNG. |
 | `og.svg`, `og.png` | The 1200x630 social card and its source. |
-| `js/search.js` | Landing page: live search, URL state (`?q=&v=`, CIM-10 by default in every language), results nested under their top category (`groupResults`, the API's `group`) or flat, "Titles only" toggle (`title_only=1` API parameter), favourites and history lists. |
+| `js/search.js` | Landing page: live search, URL state (`?q=&v=`, CIM-10 by default in every language), results nested under their top category (`groupResults`, the API's `group`) or flat, "Titles only" toggle (sends `title_only=1|0` explicitly, the API default being 1), favourites and history lists. |
 | `js/page-actions.js` | The buttons the static pages carry: version slots, copy buttons, stars (delegated listeners, so results built later work too). |
 | `js/store.js` | localStorage wrapper (try/catch for private mode), keys prefixed `cim_` (`cim_grouped`, `cim_title_only`, favourites, history). |
 | `js/i18n.js` | `t(key)` over `window.__I18N__`, and the language switch. |
@@ -149,7 +149,7 @@ The browser downloads no vector: about 330k rows at 1024 dims would be hundreds 
 
 ### Ranking: Hamming shortlist, int8 rescore, max-pool, BM25 blend
 
-Per query (`server/ranking.py`):
+Per query (`server/ranking.py`), in the full mode (see "Title-only mode is the default" below for what the default changes):
 
 1. The Hamming distance between the query's sign bits and every row's bits (`bits.npy`, 128 B per row) keeps the best 2000 rows. This is cheap enough to scan all 279k CIM-11 rows.
 2. Those 2000 are rescored with the int8 vectors (`q8.npy`, memory-mapped, so only the shortlist is read from disk).
@@ -158,9 +158,9 @@ Per query (`server/ranking.py`):
 
 Every constant was chosen with `scripts/eval.py`. The numbers are in DESIGN.md, and a ranking change has to report them again.
 
-### Title-only mode
+### Title-only mode is the default
 
-An opt-in checkbox ("Titles only") and API parameter (`title_only=1`) restrict the ranking to rows of kind `title`: synonym, inclusion, definition and exclusion rows are filtered out of the Hamming shortlist, and a separate BM25 index built on title texts only (`Index.bm25_title`) replaces the full one. `Index.is_title` (a per-row boolean mask) and `Index.bm25_title` are rebuilt from the rows on every load, so nothing extra is stored on disk. The preference is kept in localStorage (`cim_title_only`).
+Since 0.3.1 the ranking defaults to rows of kind `title` only (`ranking.search`'s `title_only=True`, the service's and the eval's default too, so the eval still measures what the site serves): synonym, inclusion, definition and exclusion rows are filtered out of the Hamming shortlist, and a separate BM25 index built on title texts only (`Index.bm25_title`) replaces the full one. `Index.is_title` (a per-row boolean mask) and `Index.bm25_title` are rebuilt from the rows on every load, so nothing extra is stored on disk. The full mode is opt-out: untick "Titles only" in the collapsed "Advanced" panel (localStorage `cim_title_only`, default true), pass `title_only=0` to the API, or `--full` to `scripts/eval.py`. Both modes' eval numbers are in DESIGN.md.
 
 ### Exclusions are rows owned by their target
 

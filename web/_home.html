@@ -17,8 +17,11 @@
       <input id="q" type="search" name="q" autocomplete="off" maxlength="300" {{a:aria-label:search_label}} {{a:placeholder:search_placeholder}}>
       <button type="submit" class="btn">{{t:search_button}}</button>
     </div>
-    <label class="grouptoggle"><input type="checkbox" id="grouped" checked> {{t:group_results}}</label>
-    <label class="grouptoggle"><input type="checkbox" id="title-only"> {{t:title_only}}</label>
+    <details class="advanced">
+      <summary>{{t:advanced}}</summary>
+      <label class="grouptoggle"><input type="checkbox" id="grouped" checked> {{t:group_results}}</label>
+      <label class="grouptoggle"><input type="checkbox" id="title-only" checked> {{t:title_only}}</label>
+    </details>
   </form>
   <noscript><p class="status">{{t:noscript}}</p></noscript>
   <p id="status" class="status" role="status"></p>

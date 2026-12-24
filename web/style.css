@@ -168,6 +168,10 @@ ul.plain li { margin: .3rem 0; }
 .results .sub li { margin: .35rem 0; }
 .results .ghead > .ref { color: var(--muted); }
 .grouptoggle { display: block; margin-top: .5rem; font-size: .9rem; color: var(--muted); cursor: pointer; }
+/* Advanced options: collapsed <details>, left-justified inside (the hero centers text). */
+.advanced { text-align: left; margin-top: .5rem; font-size: .9rem; color: var(--muted); }
+.advanced summary { cursor: pointer; }
+.advanced .grouptoggle { margin-top: .35rem; }
 
 .grids { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }
 ul.chapters { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }

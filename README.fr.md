@@ -8,7 +8,7 @@ C'est un site frère de [justelesRCP](https://justelesrcp.olicorne.org) et de [p
 
 ![Résultats de recherche pour « déprimé » en CIM-11](docs/screenshot.png)
 
-Réalisé avec [Claude Code](https://claude.com/claude-code) (Opus 5.5).
+Réalisé avec [Claude Code](https://claude.com/claude-code) (Opus 5.5) et Mistral Vibe.
 
 ## Démarrage rapide (en local)
 
@@ -55,13 +55,13 @@ uv run scripts/dev_server.py                                                    
 
 ## Utilisation
 
-- **Recherche** : tapez une description en français ou en anglais, choisissez CIM-10 ou CIM-11 (CIM-10 par défaut dans les deux langues ; un lien de recherche nomme toujours sa classification). Un code (`F32.1`, `f321`, `6A70`) amène d'abord à ce code. Chaque résultat indique sur quel texte il a été trouvé (« trouvé via synonyme ou inclusion : Déprimé SAI »). Une exclusion amène au code vers lequel elle renvoie, affiché comme « à distinguer de ». Les résultats sont regroupés par défaut sous leur catégorie (F41.0 et F41.2 sous F41, catégories classées par leur meilleur résultat, codes dans l'ordre de la classification) ; décochez « Regrouper par catégorie » pour le classement à plat. Cochez « Titres seulement » pour ne retenir que les titres des codes et ignorer les synonymes, inclusions et définitions ; les deux choix sont mémorisés.
+- **Recherche** : tapez une description en français ou en anglais, choisissez CIM-10 ou CIM-11 (CIM-10 par défaut dans les deux langues ; un lien de recherche nomme toujours sa classification). Un code (`F32.1`, `f321`, `6A70`) amène d'abord à ce code. Par défaut, seuls les titres des codes sont retenus ; chaque résultat indique sur quel texte il a été trouvé quand ce n'est pas le titre (« trouvé via synonyme ou inclusion : Déprimé SAI », en mode complet). Une exclusion amène au code vers lequel elle renvoie, affiché comme « à distinguer de ». Les résultats sont regroupés par défaut sous leur catégorie (F41.0 et F41.2 sous F41, catégories classées par leur meilleur résultat, codes dans l'ordre de la classification). Le panneau « Avancé » replié sous le champ de recherche contient deux choix mémorisés : « Regrouper par catégorie » (décochez pour le classement à plat) et « Titres seulement » (décochez pour retenir aussi les synonymes, inclusions et définitions).
 - **Navigation** : `/cim10/` et `/cim11/` listent les chapitres, et chaque page de code montre sa sous-arborescence. L'arborescence est en HTML pur, elle fonctionne donc sans JS.
 - **Pages de code** : copiez le code en un clic, mettez-le en favori avec l'étoile (les favoris restent dans votre navigateur), suivez la correspondance OMS vers l'autre version, ou regardez les codes proches, marqués comme suggestions.
 - **Page d'accueil** : favoris, recherches récentes, exemples de requêtes et grille des chapitres.
 - **Liens** : la recherche, la version et le code ouvert sont dans l'URL, donc chaque vue se partage par un lien.
 - **Options** : raccourcis clavier activables (pied de page), visite guidée (`?tour=1`, ou depuis À propos), et `?debug=1` pour une console à l'écran (eruda).
-- **Assistants IA** : [`/llms.txt`](https://cim.olicorne.org/llms.txt), un jumeau Markdown de chaque page (`Accept: text/markdown`, ou tout User-Agent d'agent connu, curl compris), et `/api/search.md?q=...&v=cim10` (ou `v=cim11` ; CIM-10 si absent). Ajoutez `&title_only=1` pour ne retenir que les titres.
+- **Assistants IA** : [`/llms.txt`](https://cim.olicorne.org/llms.txt), un jumeau Markdown de chaque page (`Accept: text/markdown`, ou tout User-Agent d'agent connu, curl compris), et `/api/search.md?q=...&v=cim10` (ou `v=cim11` ; CIM-10 si absent). L'API ne retient que les titres par défaut ; ajoutez `&title_only=0` pour le mode complet (synonymes, inclusions, définitions).
 
 ## Vie privée
 

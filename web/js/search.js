@@ -264,7 +264,7 @@ export function initSearch() {
     let res;
     try {
       const url = `/api/search?q=${encodeURIComponent(q)}&v=${v}&n=${N_RESULTS}`
-        + (titleOnly ? "&title_only=1" : "");
+        + `&title_only=${titleOnly ? 1 : 0}`; // always explicit: the API defaults to 1
       res = await fetch(url, { signal: controller.signal });
     } catch (err) {
       if (err.name !== "AbortError") setStatus("search_error");
@@ -314,7 +314,7 @@ export function initSearch() {
     renderResults();
   });
   if (titleBox) {
-    titleBox.checked = load("cim_title_only", false);
+    titleBox.checked = load("cim_title_only", true);
     titleBox.addEventListener("change", () => {
       save("cim_title_only", titleBox.checked);
       shown = ""; // the ranking changed, re-run the current query
