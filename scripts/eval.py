@@ -16,9 +16,13 @@ the way the VPS embeds them: the shared encoder, int8 weights, on the CPU,
 width (MRL), so a sweep over widths and BM25 weights costs one forward pass per
 query.
 
-Output, one line per (classification, width, BM25 weight, demotion, lexical candidates)::
+Output, one line per (classification, width, BM25 weight, demotion, lexical candidates, mode)::
 
-    cim10  dim 1024  bm25 0.10  demote 0.10  lexical  50   R@1 0.62  R@5 0.85  R@10 0.90  MRR 0.72  (n=40)
+    cim10  dim 1024  bm25 0.10  demote 0.10  lexical  50  mode titles   R@1 0.62  R@5 0.85  R@10 0.90  MRR 0.72  (n=40)
+
+The default mode is "titles" (title_only=True), what the service serves;
+`--full` measures the full mode where synonyms, inclusions and definitions
+also raise their code.
 
 A hit counts at rank r when the first expected code, or one of its descendants,
 appears at position r of the ranked codes: expecting "6A70" accepts "6A70.1",
@@ -31,6 +35,7 @@ Usage::
     uv run scripts/eval.py
     uv run scripts/eval.py --dims 1024,512,256 --bm25 0,0.05,0.1,0.2 --misses
     uv run scripts/eval.py --dims 1024 --demote 0,0.05,0.1 --lexical 0,50
+    uv run scripts/eval.py --full   # the old full mode, for comparison
 
 Written by Claude Code (Opus 5.5).
 """
@@ -82,10 +87,11 @@ def cut(vec: np.ndarray, dim: int) -> np.ndarray:
 @click.option("--lexical", "lexicals", default=str(LEXICAL), show_default=True,
               help="Numbers of whole-classification BM25 candidates to compare (ranking.py step 5).")
 @click.option("--misses", is_flag=True, help="List the queries missed in the top 10 for the first configuration.")
+@click.option("--full", is_flag=True, help="Full mode: rank all rows (synonyms, inclusions, definitions), not just titles. Default measures the served titles-only mode.")
 @click.option("--onnx-embed", "onnx_embed_path", type=click.Path(path_type=Path), default=ONNX_EMBED,
               show_default=True)
 @click.option("--threads", default=-1, show_default=True)
-def main(*, name: str, dims: str, bm25_weights: str, demotes: str, lexicals: str, misses: bool, onnx_embed_path: Path, threads: int) -> None:
+def main(*, name: str, dims: str, bm25_weights: str, demotes: str, lexicals: str, misses: bool, full: bool, onnx_embed_path: Path, threads: int) -> None:
     """Print recall and MRR per classification, width and BM25 weight."""
     queries = list(read_jsonl(QUERIES))
     onnx_embed = load_sibling(onnx_embed_path)
@@ -126,7 +132,7 @@ def main(*, name: str, dims: str, bm25_weights: str, demotes: str, lexicals: str
                 ranks, missed = [], []
                 for q, vec in todo:
                     hits = search(index=index, qvec=cut(vec, dim), query=q["q"], bm25_weight=w, demote=dem,
-                                  lexical=lx)
+                                  lexical=lx, title_only=not full)
                     want = {by_code.get(c) for c in q["expect"]}
                     accepted = {o for o in (h.owner for h in hits) if o in want or ancestors[o] & want}
                     r = rank_of(owners=[h.owner for h in hits], expect=accepted)
@@ -134,7 +140,8 @@ def main(*, name: str, dims: str, bm25_weights: str, demotes: str, lexicals: str
                     if r is None or r > 10:
                         missed.append((q, hits[:3]))
                 m = metrics(ranks)
-                print(f"{v}  dim {dim:4d}  bm25 {w:.2f}  demote {dem:.2f}  lexical {lx:3d}   " + "  ".join(f"{k} {x:.2f}" for k, x in m.items())
+                mode = "full" if full else "titles"
+                print(f"{v}  dim {dim:4d}  bm25 {w:.2f}  demote {dem:.2f}  lexical {lx:3d}  mode {mode:6s} " + "  ".join(f"{k} {x:.2f}" for k, x in m.items())
                       + f"  (n={len(ranks)})")
                 if misses and first:
                     for q, top in missed:

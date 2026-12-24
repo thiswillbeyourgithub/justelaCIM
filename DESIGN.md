@@ -144,6 +144,15 @@ Numbers at dim 1024 when steps 5 and 6 were added (2026-12-13, 92 queries):
 | Before: shortlist BM25, w 0.1 | 0.50 / 0.70 / 0.80 / 0.61 | 0.58 / 0.71 / 0.73 / 0.65 |
 | Now: w 0.2, demote 0.1, lexical 50 | 0.55 / 0.75 / 0.80 / 0.62 | 0.60 / 0.73 / 0.81 / 0.67 |
 
+Numbers at dim 1024, w 0.2, demote 0.1, lexical 50, when titles-only became the default (2026-12-24, 92 queries, `uv run scripts/eval.py --dims 1024 --bm25 0.2` and the same with `--full`, same bake for both):
+
+| Mode | cim10 R@1 / R@5 / R@10 / MRR | cim11 R@1 / R@5 / R@10 / MRR |
+|---|---|---|
+| Titles only (new default) | 0.50 / 0.61 / 0.70 / 0.56 | 0.54 / 0.69 / 0.71 / 0.59 |
+| Full (`title_only=0`, `--full`) | 0.52 / 0.68 / 0.80 / 0.60 | 0.60 / 0.75 / 0.81 / 0.67 |
+
+Titles-only costs recall on the hand-written set (cim10 R@5 0.61 against 0.68 in full mode): lay wordings like "essoufflement" or "tentative de suicide" only exist as synonyms or inclusions, so without them the encoder lands on looser title matches. The full-mode row above also drifted a little from the 2026-12-13 numbers (the bake was redone since); the two 2026-12-24 rows share one bake, so their comparison is fair. The default was kept anyway by the author, with the full mode one untick away.
+
 What is still missed is mostly paraphrased clinical descriptions ("entend des voix" lands on voice disorders, "lave ses mains cent fois par jour" on hand conditions): the encoder matches words, not the clinical picture, and no lexical step can fix that.
 
 ## Deployment

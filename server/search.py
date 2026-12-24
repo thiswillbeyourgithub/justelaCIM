@@ -12,9 +12,9 @@ anything.
 
 Routes (all GET):
 
-- `/api/search?q=...&v=cim10|cim11&n=20&title_only=0|1` (v defaults to cim10,
-  title_only to 0: when 1, only title rows match, synonyms/inclusions/definitions
-  are ignored) -> JSON::
+- `/api/search?q=...&v=cim10|cim11&n=20&title_only=1|0` (v defaults to cim10,
+  title_only to 1: only title rows match; pass title_only=0 to also match
+  synonyms, inclusions, definitions and exclusions) -> JSON::
 
       {"v": "cim10", "dim": 1024, "results": [
         {"key": "F43.2", "code": "F43.2", "slug": "F43.2", "kind": "category", "path": ["V", "F40-F48", "F43"],
@@ -159,7 +159,7 @@ class Service:
                 "versions": {v: {"rows": len(m["rows"]), "codes": len(m["codes"]), "dim": idx.dim}
                              for v, (idx, m) in self.indexes.items()}}
 
-    def query(self, *, q: str, v: str, n: int, title_only: bool = False) -> dict:
+    def query(self, *, q: str, v: str, n: int, title_only: bool = True) -> dict:
         """Rank codes for `q` in classification `v`. Raises ValueError on bad input."""
         q = " ".join(q.split())
         if not q:
@@ -257,7 +257,9 @@ def make_handler(service: Service, gate: Gate) -> type[http.server.BaseHTTPReque
             params = {k: vals[0] for k, vals in parse_qs(url.query).items()}
             try:
                 n = int(params.get("n", DEFAULT_RESULTS))
-                title_only = params.get("title_only", "") in ("1", "true")
+                # Titles only unless explicitly asked otherwise: title_only=0 (or false)
+                # re-enables synonym, inclusion, definition and exclusion rows.
+                title_only = params.get("title_only", "1") not in ("0", "false")
                 with gate:
                     answer = service.query(q=params.get("q", ""), v=params.get("v", "cim10"), n=n,
                                            title_only=title_only)

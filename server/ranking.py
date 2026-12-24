@@ -31,6 +31,12 @@ One `Index` holds one classification (cim10 or cim11). A query goes through:
    rows (50 805 of 279 010), short titles of everyday words ("Diminution de la
    pression"), and without the demotion it filled the top of "dépression".
 
+By default (`title_only=True`, what the service and the eval run) only rows of
+kind "title" take part in steps 2 to 5: synonym, inclusion, definition and
+exclusion rows are filtered out of the shortlist, and a titles-only BM25
+(`Index.bm25_title`) replaces the full one. Pass `title_only=False` for the
+full mode, where any row can raise its code (step 4's "one precise synonym").
+
 Tokens are folded (case, accents) and stemmed in French AND English (each word
 gives both Snowball stems), so "dépression", "depression" and "dépressif" meet on
 "depress", and "deprime" (typed without accents) meets "déprimé" on "deprim".
@@ -346,7 +352,7 @@ def exact_code(*, index: Index, query: str) -> int | None:
 
 def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, shortlist: int = SHORTLIST,
            bm25_weight: float = BM25_WEIGHT, lexical: int = LEXICAL, demote: float = DEMOTE,
-           title_only: bool = False) -> list[Hit]:
+           title_only: bool = True) -> list[Hit]:
     """Rank codes for one query. See the module docstring for the steps.
 
     Parameters
@@ -360,9 +366,11 @@ def search(*, index: Index, qvec: np.ndarray, query: str, top_k: int = TOP_K, sh
     top_k, shortlist, bm25_weight, lexical, demote
         See the module constants.
     title_only : bool
-        When True, only rows of kind "title" take part in the semantic shortlist
-        and the lexical steps; synonyms, inclusions, definitions and exclusions
-        are ignored. Uses `index.is_title` and `index.bm25_title`.
+        Default True, the served default: only rows of kind "title" take part
+        in the semantic shortlist and the lexical steps; synonyms, inclusions,
+        definitions and exclusions are ignored. Uses `index.is_title` and
+        `index.bm25_title`. Pass False for the full mode, where any row can
+        raise its code.
 
     Returns
     -------

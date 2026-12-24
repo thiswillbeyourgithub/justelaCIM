@@ -69,7 +69,8 @@ class FakeEmbed:
 def test_semantic_query_reports_the_matching_exclusion_row(index_dir: Path) -> None:
     embed = FakeEmbed(unit(2))
     svc = search.Service(index_dir=index_dir, embed=embed)
-    answer = svc.query(q="  réaction   brève ", v="cim10", n=5)
+    # Full mode: only there can an exclusion row rank its target.
+    answer = svc.query(q="  réaction   brève ", v="cim10", n=5, title_only=False)
     assert embed.calls == [("réaction brève", DIM)]  # whitespace collapsed, cut to the index width
     top = answer["results"][0]
     assert top["code"] == "F43.2" and not top["exact"]
@@ -80,18 +81,20 @@ def test_semantic_query_reports_the_matching_exclusion_row(index_dir: Path) -> N
 
 
 def test_title_only_ignores_non_title_rows(index_dir: Path) -> None:
-    """The query vector points at the exclusion row (axis 2). With title_only it is
-    invisible: F43.2 can only match through its title (axis 1), so F32 (axis 0)
-    does not win through the exclusion either."""
+    """The query vector points at the exclusion row (axis 2). In full mode it ranks
+    F43.2; in titles-only mode (the default) it is invisible."""
     svc = search.Service(index_dir=index_dir, embed=FakeEmbed(unit(2)))
-    # Default: the exclusion row matches, F43.2 comes first with via=F32.
-    default = svc.query(q="réaction brève", v="cim10", n=5)
-    assert default["results"][0]["code"] == "F43.2"
-    assert default["results"][0]["match"]["kind"] == "exclusion"
-    # title_only: the exclusion row is filtered out of the semantic shortlist.
+    # Full mode: the exclusion row matches, F43.2 comes first with via=F32.
+    full = svc.query(q="réaction brève", v="cim10", n=5, title_only=False)
+    assert full["results"][0]["code"] == "F43.2"
+    assert full["results"][0]["match"]["kind"] == "exclusion"
+    # Titles-only: the exclusion row is filtered out of the semantic shortlist.
     titled = svc.query(q="réaction brève", v="cim10", n=5, title_only=True)
     kinds = {r["code"]: r["match"]["kind"] if r["match"] else None for r in titled["results"]}
     assert kinds.get("F43.2") != "exclusion"  # the exclusion row did not rank it
+    # The default is titles-only: omitting the parameter behaves like title_only=True.
+    default = svc.query(q="réaction brève", v="cim10", n=5)
+    assert [r["code"] for r in default["results"]] == [r["code"] for r in titled["results"]]
 
 
 def test_group_is_the_top_category_above_the_result(index_dir: Path) -> None:
@@ -136,7 +139,8 @@ def test_gate_refuses_beyond_active_plus_waiting() -> None:
 
 
 def test_markdown_cites_the_author_and_links_code_pages(index_dir: Path) -> None:
-    answer = search.Service(index_dir=index_dir, embed=FakeEmbed(unit(2))).query(q="brève", v="cim10", n=5)
+    # Full mode: the exclusion row ranks F43.2, hence the "to distinguish from" line.
+    answer = search.Service(index_dir=index_dir, embed=FakeEmbed(unit(2))).query(q="brève", v="cim10", n=5, title_only=False)
     md = search.markdown(answer=answer, q="brève")
     assert "Olivier Cornelis" in md
     assert "https://cim.olicorne.org/cim10/F43.2.md" in md
@@ -175,8 +179,13 @@ def test_http_routes_and_status_codes(index_dir: Path) -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
     try:
-        with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve&v=cim10") as r:
+        # Full mode must be asked for explicitly: the API default is titles-only.
+        with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve&v=cim10&title_only=0") as r:
             assert json.load(r)["results"][0]["code"] == "F43.2"
+        with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve&v=cim10") as r:
+            default = json.load(r)
+        with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve&v=cim10&title_only=1") as r:
+            assert json.load(r)["results"] == default["results"]  # omitting the param == title_only=1
         # no v: CIM-10, the site's default (it was CIM-11, which this index lacks: 400)
         with urllib.request.urlopen(f"{base}/api/search?q=br%C3%A8ve") as r:
             assert json.load(r)["v"] == "cim10"

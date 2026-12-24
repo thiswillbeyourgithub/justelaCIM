@@ -58,7 +58,8 @@ def test_quantize_cuts_renormalises_and_packs_signs() -> None:
 
 
 def test_semantic_ranking_maxpools_per_code() -> None:
-    hits = search(index=make_index(), qvec=unit(0, 0, 0.7, 0.6), query="ras", bm25_weight=0.0)
+    # Full mode: F43.2 owns two rows near the query, its synonym (row 3) closer than its title.
+    hits = search(index=make_index(), qvec=unit(0, 0, 0.7, 0.6), query="ras", bm25_weight=0.0, title_only=False)
     # F43.2 owns two rows near the query: it appears once, with its best row (row 3).
     assert hits[0].owner == "F43.2" and hits[0].row == 3
     assert [h.owner for h in hits].count("F43.2") == 1
@@ -153,8 +154,8 @@ def test_title_only_ignores_synonym_rows() -> None:
     vectors = np.stack([unit(1, 0, 0, 0), unit(0, 1, 0, 0), unit(0, 0, 1, 0)])
     idx = Index.build(vectors=vectors, rows=rows, codes=codes, dim=DIM)
     q = unit(0, 1, 0, 0)  # points at the synonym row
-    # Default: the synonym row (row 1) is the best match for F32.
-    f32 = next(h for h in search(index=idx, qvec=q, query="", bm25_weight=0.0) if h.owner == "F32")
+    # Full mode: the synonym row (row 1) is the best match for F32.
+    f32 = next(h for h in search(index=idx, qvec=q, query="", bm25_weight=0.0, title_only=False) if h.owner == "F32")
     assert f32.row == 1
     # title_only: the synonym row is filtered out, F32 matches via its title (row 0).
     f32 = next(h for h in search(index=idx, qvec=q, query="", bm25_weight=0.0, title_only=True) if h.owner == "F32")
