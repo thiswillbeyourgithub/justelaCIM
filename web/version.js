@@ -8,4 +8,4 @@
  * [data-app-version] slot, and whats-new.js compares it with the last version the
  * visitor saw. Not derived from git, so a local build and the deployed one agree.
  */
-window.__APP_VERSION__ = "0.3.0";
+window.__APP_VERSION__ = "0.3.1";
